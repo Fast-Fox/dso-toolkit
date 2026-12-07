@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Installeerbare zips horen bij een release, niet in de repository
+*.zip
+
+# Editor- en systeembestanden
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

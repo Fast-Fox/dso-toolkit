@@ -1,0 +1,203 @@
+categorie,trefwoord,match_type,toelichting
+Overig,bermmonument,bevat,Gedenkteken langs de weg voor een verkeersslachtoffer; geen erfgoed
+Overig,gedenkteken,bevat,Gedenkteken is geen erfgoed
+Overig,gedenkmonument,bevat,Gedenkteken is geen erfgoed
+Overig,herdenkingsmonument,bevat,Gedenkteken is geen erfgoed
+Erfgoed & monumenten,monument,bevat,
+Erfgoed & monumenten,archeolog,bevat,"Archeologie hoort bij erfgoed, ook bij bodemverstoring"
+Erfgoed & monumenten,opgraving,bevat,Archeologische opgraving
+Erfgoed & monumenten,erfgoed,bevat,Ook werelderfgoed
+Erfgoed & monumenten,cultuurhistor,bevat,
+Erfgoed & monumenten,stadsgezicht,bevat,"Beschermd stadsgezicht, ook bij slopen"
+Erfgoed & monumenten,dorpsgezicht,bevat,"Beschermd dorpsgezicht, ook bij slopen"
+Regelgeving & procedures,afwijken,bevat,
+Regelgeving & procedures,wabo,bevat,
+Regelgeving & procedures,maatwerkvoorschrift,bevat,
+Regelgeving & procedures,gebruik van gronden,bevat,Planologisch gebruik; moet VOOR 'grond' (Bodem) staan
+Regelgeving & procedures,gebruiken van gronden,bevat,Planologisch gebruik
+Regelgeving & procedures,gronden of bouwwerken,bevat,Planologisch gebruik
+"Milieu, veiligheid & opslag",waterstof,bevat,Gevaarlijke stof; anders gevangen door 'water'
+"Milieu, veiligheid & opslag",buisleiding,bevat,Externe veiligheid; anders gevangen door 'leiding'
+"Milieu, veiligheid & opslag",grondstof,bevat,Anders gevangen door 'grond' (Bodem)
+"Kabels, leidingen & infra",slagboom,bevat,Anders gevangen door 'boom' (Groen & natuur)
+"Kabels, leidingen & infra",slagbomen,bevat,Anders gevangen door 'bomen' (Groen & natuur)
+"Kabels, leidingen & infra",bouwsteiger,bevat,Staat op de weg; anders gevangen door 'steiger' (Water)
+Bouwen,grondgebonden,bevat,Grondgebonden woning; anders gevangen door 'grond' (Bodem)
+Slopen,slop,bevat,"Slopen, gesloopt"
+Slopen,sloopactiviteit,bevat,
+Slopen,sloopmelding,bevat,
+Slopen,sloopvergunning,bevat,
+Slopen,asbest verwijder,bevat,Asbest verwijderen loopt via de sloopmelding
+Slopen,asbestverwijdering,bevat,
+Groen & natuur,boom,bevat,Ook boomgaard; 'slagboom' is hierboven uitgezonderd
+Groen & natuur,bomen,bevat,
+Groen & natuur,houtopstand,bevat,Los 'hout' is vervallen: ving ook houtkachel en houtbewerking
+Groen & natuur,houtwal,bevat,
+Groen & natuur,houtkap,bevat,
+Groen & natuur,houtsingel,bevat,
+Groen & natuur,kappen,woord,Heel woord: niet 'overkappen'
+Groen & natuur,vellen,woord,Heel woord: niet 'vaststellen'
+Groen & natuur,herplant,bevat,
+Groen & natuur,flora,bevat,
+Groen & natuur,fauna,bevat,
+Groen & natuur,natura 2000,bevat,
+Groen & natuur,natuurnetwerk,bevat,
+Groen & natuur,natuurgebied,bevat,
+Groen & natuur,natuurbeheer,bevat,
+Groen & natuur,beschermde soort,bevat,
+Groen & natuur,soortenbescherming,bevat,
+Groen & natuur,jacht,woord,Heel woord: niet 'jachthaven'
+Groen & natuur,jachtgeweer,bevat,
+Groen & natuur,valkenier,bevat,
+Groen & natuur,ecologisch,bevat,
+Groen & natuur,beweiden,bevat,Natura 2000-context (stikstof)
+Groen & natuur,bosbouw,bevat,Anders gevangen door 'bouw' (Bouwen)
+Bodem,baggerspecie,bevat,Toepassen/opslaan van baggerspecie is bodem
+Bodem,ontgronding,bevat,"Winning van zand, grind of klei; ook in rijkswateren"
+Water,water,bevat,
+Water,lozen,bevat,
+Water,lozing,bevat,
+Water,riool,bevat,
+Water,duiker,bevat,
+Water,dam,woord,Heel woord: niet 'Amsterdam' of 'fundament'
+Water,dammen,woord,
+Water,stuwdam,bevat,
+Water,keerdam,bevat,
+Water,oever,bevat,
+Water,steiger,bevat,'Bouwsteiger' is hierboven uitgezonderd
+Water,vlonder,bevat,
+Water,afmeerpaal,bevat,
+Water,vaarweg,bevat,
+Water,jachthaven,bevat,
+Water,drainage,bevat,
+Water,beschoeiing,bevat,
+Water,bemaling,bevat,Bronbemaling
+Water,sloot,woord,
+Water,sloten,woord,
+Water,dijk,einde,"Woordeinde: dijk, zeedijk"
+Water,gemaal,woord,
+Water,stuw,woord,
+Water,sluis,einde,
+Water,dempen,woord,Sloot of oppervlaktewater dempen
+Bodem,bodem,bevat,
+Bodem,graven,woord,Heel woord: niet 'begraven' of 's-Gravenhage'
+Bodem,ontgrav,bevat,"Ontgraven, ontgraving"
+Bodem,afgrav,bevat,"Afgraven, afgraving"
+Bodem,uitgrav,bevat,
+Bodem,graafwerk,bevat,
+Bodem,grond,begin,"Woordbegin: grond, grondverzet, grondroerend; niet 'ondergronds' of 'vollegrond'"
+Bodem,ondergrond,woord,De ondergrond; niet 'ondergronds(e)'
+Bodem,ophog,bevat,Terrein ophogen
+Bodem,saneren,bevat,
+Bodem,sanering,bevat,
+"Kabels, leidingen & infra",kabel,bevat,
+Overig,opleiding,bevat,Moet VOOR 'leiding' staan
+Overig,begeleid,bevat,"Begeleid wonen, begeleiding; moet VOOR 'leiding' staan"
+"Kabels, leidingen & infra",leiding,bevat,
+Slopen,weghalen,bevat,Moet VOOR 'weg' staan; domeinwoorden hierboven gaan voor (kabel weghalen = Kabels)
+Slopen,wegnemen,bevat,Moet VOOR 'weg' staan
+"Kabels, leidingen & infra",weg,einde,"Woordeinde: weg, rijksweg, spoorweg, uitweg; niet 'vanwege'"
+"Kabels, leidingen & infra",weg,begin,"Woordbegin: wegen, weggebruik, wegwerkzaamheden"
+"Kabels, leidingen & infra",uitrit,bevat,
+"Kabels, leidingen & infra",inrit,woord,
+"Kabels, leidingen & infra",spoor,bevat,
+"Kabels, leidingen & infra",brug,bevat,
+Bouwen,terreinverharding,bevat,Moet VOOR 'verharding' staan
+Bouwen,erfverharding,bevat,Moet VOOR 'verharding' staan
+"Kabels, leidingen & infra",verharding,bevat,
+"Kabels, leidingen & infra",laadpaal,bevat,
+"Kabels, leidingen & infra",bestrating,bevat,
+"Kabels, leidingen & infra",pad,einde,"Woordeinde: pad, fietspad; niet 'padel'"
+"Kabels, leidingen & infra",paden,einde,
+"Kabels, leidingen & infra",luchthaven,bevat,Beperkingengebied luchthaven
+"Kabels, leidingen & infra",tunnel,bevat,
+"Kabels, leidingen & infra",viaduct,bevat,
+"Kabels, leidingen & infra",rotonde,bevat,
+Bouwen,bouwen,woord,"Heel woord; water-, bodem- en natuurdomein hierboven gaat voor"
+Bouwen,verbouwen,woord,
+Bouwen,herbouwen,woord,
+Bouwen,bouwactiviteit,bevat,
+Bouwen,dakkapel,bevat,
+Bouwen,dakraam,bevat,
+Bouwen,zonnepane,bevat,"Zonnepaneel, zonnepanelen"
+Bouwen,zonnecollector,bevat,
+Bouwen,kozijn,bevat,Ook kunststof kozijnen (anders gevangen door 'stof')
+Bouwen,carport,bevat,
+Bouwen,overkapping,bevat,
+Bouwen,erfafscheiding,bevat,
+Bouwen,perceelafscheiding,bevat,
+Bouwen,tuinhuis,bevat,
+Bouwen,veranda,bevat,
+"Milieu, veiligheid & opslag",milieu,bevat,
+"Milieu, veiligheid & opslag",stof,bevat,
+"Milieu, veiligheid & opslag",emissie,bevat,
+"Milieu, veiligheid & opslag",veiligheid,bevat,
+"Milieu, veiligheid & opslag",opslaan,bevat,
+"Milieu, veiligheid & opslag",opslag,bevat,
+"Milieu, veiligheid & opslag",afval,bevat,
+"Milieu, veiligheid & opslag",stookinstallatie,bevat,
+"Milieu, veiligheid & opslag",stoken,bevat,
+"Milieu, veiligheid & opslag",houtkachel,bevat,
+"Milieu, veiligheid & opslag",houtbewerking,bevat,
+"Milieu, veiligheid & opslag",verduurzamen,bevat,Hout verduurzamen
+"Milieu, veiligheid & opslag",koelinstallatie,bevat,
+"Milieu, veiligheid & opslag",asbest,bevat,
+"Milieu, veiligheid & opslag",bedrijf,bevat,
+"Milieu, veiligheid & opslag",garage,bevat,
+"Milieu, veiligheid & opslag",wasstraat,bevat,
+"Milieu, veiligheid & opslag",wasplaats,bevat,
+"Milieu, veiligheid & opslag",laboratorium,bevat,
+"Milieu, veiligheid & opslag",industrie,bevat,
+"Milieu, veiligheid & opslag",biologische agens,bevat,
+"Milieu, veiligheid & opslag",mest,bevat,
+"Milieu, veiligheid & opslag",gewas,bevat,"Gewassen, gewasbescherming"
+"Milieu, veiligheid & opslag",assimilatiebelichting,bevat,
+"Milieu, veiligheid & opslag",lassen,woord,Heel woord: niet 'klassen' of 'plassen'
+"Milieu, veiligheid & opslag",laswerk,bevat,
+"Milieu, veiligheid & opslag",lasrook,bevat,
+"Milieu, veiligheid & opslag",reinigen,bevat,
+"Milieu, veiligheid & opslag",windturbine,bevat,
+"Milieu, veiligheid & opslag",windpark,bevat,
+"Milieu, veiligheid & opslag",elektriciteit opwekken,bevat,
+"Milieu, veiligheid & opslag",geur,bevat,
+"Milieu, veiligheid & opslag",geluid,bevat,
+"Milieu, veiligheid & opslag",tril,bevat,
+"Milieu, veiligheid & opslag",hagelkanon,bevat,
+"Milieu, veiligheid & opslag",tank,begin,"Woordbegin: tank, tanks, tanken, tankstation"
+"Milieu, veiligheid & opslag",lpg,bevat,
+"Milieu, veiligheid & opslag",polyester,bevat,
+"Milieu, veiligheid & opslag",wassen,einde,"Woordeinde: wassen, uitwassen, gewassen; niet 'volwassenen'"
+"Milieu, veiligheid & opslag",fotografisch,bevat,
+"Milieu, veiligheid & opslag",slacht,begin,"Woordbegin: slachten, slachterij"
+"Milieu, veiligheid & opslag",alarminstallatie,bevat,
+"Milieu, veiligheid & opslag",acculader,bevat,
+"Milieu, veiligheid & opslag",schiet,begin,"Woordbegin: schieten, schietbaan"
+"Milieu, veiligheid & opslag",kweken,bevat,
+"Milieu, veiligheid & opslag",vuurwerk,bevat,
+"Milieu, veiligheid & opslag",verf,einde,"Woordeinde: verf, muurverf; niet 'verfraaien'"
+"Milieu, veiligheid & opslag",verfspuit,bevat,
+"Milieu, veiligheid & opslag",verven,woord,
+"Milieu, veiligheid & opslag",lak,begin,"Woordbegin: lak, lakken, lakspuiterij; niet 'bouwvlak' of 'oppervlak'"
+"Milieu, veiligheid & opslag",agrarisch,bevat,
+"Milieu, veiligheid & opslag",landbouw,bevat,Ook landbouwhuisdieren; anders gevangen door 'bouw' (Bouwen)
+"Milieu, veiligheid & opslag",akkerbouw,bevat,Anders gevangen door 'bouw' (Bouwen)
+"Milieu, veiligheid & opslag",tuinbouw,bevat,Ook glastuinbouw; anders gevangen door 'bouw' (Bouwen)
+"Milieu, veiligheid & opslag",teelt,bevat,"Teelt, teeltvloer, veeteelt"
+"Milieu, veiligheid & opslag",telen,woord,
+"Milieu, veiligheid & opslag",houderij,bevat,"Veehouderij, paardenhouderij"
+"Milieu, veiligheid & opslag",dierenverblij,bevat,"Dierenverblijf, dierenverblijven"
+"Milieu, veiligheid & opslag",dierlijk,bevat,
+"Milieu, veiligheid & opslag",vee,woord,"Heel woord: niet 'veel', 'veen' of 'hoeveelheid'"
+"Milieu, veiligheid & opslag",vee,einde,"Woordeinde: pluimvee, rundvee, melkvee"
+"Milieu, veiligheid & opslag",veestal,bevat,
+"Milieu, veiligheid & opslag",veevoer,bevat,
+"Milieu, veiligheid & opslag",compost,bevat,
+"Milieu, veiligheid & opslag",destructie,bevat,
+"Milieu, veiligheid & opslag",vergist,bevat,
+"Milieu, veiligheid & opslag",drukkerij,bevat,
+Slopen,verwijder,bevat,Algemeen; domeinwoorden hierboven gaan voor
+Bouwen,bouw,bevat,"Vangnet: bouwwerk, aanbouw, uitbouw"
+Bouwen,schutting,bevat,
+Bouwen,hek,bevat,
+Bouwen,tuinmeubilair,bevat,
+Bouwen,straatmeubilair,bevat,

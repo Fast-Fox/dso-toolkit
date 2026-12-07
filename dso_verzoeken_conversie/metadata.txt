@@ -1,0 +1,42 @@
+[general]
+name=DSO verzoeken conversie
+description=Converteert DSO Verzoekenmonitor JSON-exports (STAM4/STAM5/...) naar GIS-lagen: een vlakkenlaag en puntenlaag per verzoeknummer, met genormaliseerde en gecategoriseerde attributen, en optioneel detailtabellen (proces-historie en activiteiten).
+about=Voor elk verzoeknummer wordt een enkele feature gemaakt (geometrie = alle polygoondelen samengevoegd tot een MultiPolygon, of een punt als er geen polygoon beschikbaar is). Attributen zoals bevoegd gezag, behandeldienst en activiteiten worden genormaliseerd en gecategoriseerd. Ondersteunt GeoPackage (aanbevolen, met optionele detailtabellen), GeoJSON, Shapefile en GML, en biedt keuze uit project-CRS, WGS84, Pseudo Mercator of RD New.
+version=2.3.1
+qgisMinimumVersion=3.40
+author=Martijn Snel
+email=msnel@fast-fox.nl
+category=Vector
+icon=icon.png
+homepage=https://www.fast-fox.nl
+tracker=https://github.com/Fast-Fox/dso-verzoeken-conversie/issues
+repository=https://github.com/Fast-Fox/dso-verzoeken-conversie
+changelog=2.3.1
+    - CSV-bestanden in de map categorisatie mogen nu ook met puntkomma's gescheiden zijn, zoals Excel met Nederlandse landinstellingen ze bewaart.
+    - Duidelijke foutmelding als de trefwoordentabel geen geldige regels bevat.
+    - Minimale QGIS-versie gezet op 3.40 LTR; verwijzingen naar de repository toegevoegd.
+    2.3:
+    - Classificatie van activiteiten aangescherpt. Trefwoorden kunnen nu met de optionele kolom match_type (bevat, woord, begin, einde) als heel woord, woordbegin of woordeinde gelden, zodat "dam" niet meer "Amsterdam" of "fundament" vangt en "weg" niet meer "vanwege".
+    - Trefwoordentabel herzien: bermmonument en andere gedenktekens zijn geen erfgoed meer; archeologie en beschermde stads- en dorpsgezichten vallen onder Erfgoed; agrarische bedrijfsactiviteiten onder Milieu; ontgrondingen onder Bodem; planologisch gebruik onder Regelgeving. Domein gaat voor handeling: "Boom verwijderen" is Groen, "Garage bouwen" is Bouwen.
+    - Elke regel heeft een kolom toelichting; nooit bereikte regels zijn verwijderd.
+    - Categorie per activiteitnaam wordt onthouden, waardoor de classificatie bij grote exports sneller is.
+    2.2:
+    - Derde weergavestijl toegevoegd: bevoegdGezagSoort (volle kleur = het bevoegd gezag zelf, lichte kleur = behandeldienst namens dat bevoegd gezag).
+    - Alle drie de stijlen (activiteitCategorie, bevoegdGezagCategorie, bevoegdGezagSoort) worden nu als benoemde stijlen op de laag geregistreerd: wisselen kan direct via rechtsklik op de laag -> Stijlen.
+    - De stijlen staan ook alle drie in het GeoPackage (layer_styles) en als .qml-bestanden naast de uitvoer.
+    2.1:
+    - Nieuw attribuut bevoegdGezagSoort in de vlakken-, punten- en activiteitenlagen: het type bevoegd gezag in kleine letters (gemeente, waterschap, provincie, rijk, overig). Is er een behandeldienst ingesteld die een andere organisatie is dan het bevoegd gezag, dan wordt dit "Behandeldienst (namens <type>)"; bij categorie Overig alleen "Behandeldienst". Vergelijking gaat op OIN en anders op genormaliseerde naam.
+    2.0:
+    - Volledige herschrijving van de verwerkingslogica.
+    - Een feature per verzoeknummer (was voorheen tot honderden dubbele features door activiteit x geometrie-combinaties).
+    - Geometrie samengevoegd tot een MultiPolygon per verzoek; puntenlaag voor verzoeken zonder polygoon.
+    - Genormaliseerde namen voor bevoegd gezag/behandeldienst en gecategoriseerde activiteiten (activiteitCategorie).
+    - Werkende CRS-keuze (project CRS, WGS84, Pseudo Mercator, RD New).
+    - Optionele detailtabellen (proces-historie, activiteiten) in GeoPackage.
+    - Optionele activiteiten-vlakkenlaag (1 feature per activiteit, zelfde geometrie als het verzoek) in GeoPackage.
+    - Voortgangsbalk tijdens conversie.
+    - Categorisatie-regels (activiteiten en bevoegd gezag) verplaatst naar CSV-bestanden (categorisatie/) die met Excel aanpasbaar zijn, zonder de plugin-code te wijzigen.
+    - Selectie van meerdere JSON-exports tegelijk, samengevoegd tot één resultaat (handig bij de 3-maands exportbeperking).
+    - Deduplicatie op (verzoeknummer, volgnummer): bij overlappende exports of meerdere snapshots binnen één export wordt de meest recente versie gebruikt.
+    - Geen externe afhankelijkheid (shapely) meer nodig.
+    - Foutafhandeling voor ontbrekende/ongeldige invoer en schrijffouten.

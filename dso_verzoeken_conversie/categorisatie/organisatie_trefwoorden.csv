@@ -1,0 +1,9 @@
+trefwoord,categorie,match_type
+gemeente,Gemeente,startswith
+waterschap,Waterschap,contains
+hoogheemraadschap,Waterschap,contains
+wetterskip,Waterschap,contains
+provincie,Provincie,startswith
+rijk,Rijk,startswith
+minister,Rijk,startswith
+rijkswaterstaat,Rijk,contains
