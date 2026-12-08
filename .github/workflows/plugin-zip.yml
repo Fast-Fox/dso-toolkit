@@ -1,0 +1,48 @@
+# Bouwt het installeerbare zip-bestand van de plugin en hangt het aan een release.
+#
+# Waarom: het bestand "Source code (zip)" dat GitHub zelf bij een release zet,
+# heeft de hele repository in een map met een andere naam. QGIS kan dat bestand
+# niet installeren. Deze workflow maakt daarom een zip met alleen de pluginmap
+# erin, onder de naam <pluginmap>_<versie>.zip.
+#
+# Wanneer: automatisch zodra een release wordt gepubliceerd, en met de hand via
+# Actions > Plugin-zip bij release > Run workflow (voor een bestaande release).
+name: Plugin-zip bij release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag van de release waar het zip-bestand aan moet komen
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  plugin-zip:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Code van de release ophalen
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Zip-bestand bouwen
+        run: |
+          # De pluginmap is de enige map met een metadata.txt erin.
+          pluginmap=$(dirname "$(ls */metadata.txt)")
+          versie=$(python3 -c "import configparser, sys; c = configparser.ConfigParser(); c.read(sys.argv[1], encoding='utf-8'); print(c['general']['version'])" "$pluginmap/metadata.txt")
+          zipnaam="${pluginmap}_${versie}.zip"
+          zip -r "$zipnaam" "$pluginmap" -x '*/__pycache__/*' '*.pyc'
+          unzip -l "$zipnaam"
+          echo "ZIPNAAM=$zipnaam" >> "$GITHUB_ENV"
+
+      - name: Zip-bestand aan de release hangen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$ZIPNAAM" --clobber --repo "$GITHUB_REPOSITORY"
