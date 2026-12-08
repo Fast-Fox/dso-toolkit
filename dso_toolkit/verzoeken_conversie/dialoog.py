@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-DSO Verzoeken conversie - QGIS plugin
-======================================
+DSO toolkit - dialoogvenster "Verzoeken converteren"
+=====================================================
 
 Converteert een DSO Verzoekenmonitor export (STAM4/STAM5/...) naar:
   - een polygonenlaag "Verzoeken_vlakken" (een feature per verzoeknummer,
@@ -11,6 +11,9 @@ Converteert een DSO Verzoekenmonitor export (STAM4/STAM5/...) naar:
   - optioneel (alleen GeoPackage) twee detailtabellen:
     "Proces_historie" (een rij per indiening/aanvulling/intrekking) en
     "Activiteiten" (een rij per activiteit per indiening).
+
+Deze module bevat het dialoogvenster en het wegschrijven naar QGIS-lagen.
+Het menu-item en de werkbalkknop staan in plugin_main.py van de toolkit.
 
 Alle zware verwerking (groeperen, normaliseren, categoriseren, geometrie
 samenvoegen) gebeurt in dso_data_processing.py, dat geen QGIS-afhankelijkheden
@@ -57,11 +60,9 @@ from qgis.PyQt.QtWidgets import (
     QCheckBox,
     QFileDialog,
     QMessageBox,
-    QAction,
     QApplication,
     QProgressBar,
 )
-from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtCore import QVariant, QDate, QDateTime, Qt
 
 from .dso_data_processing import (
@@ -82,7 +83,8 @@ from .layer_styling import (
     save_styles_to_gpkg,
 )
 
-PLUGIN_DIR = os.path.dirname(__file__)
+#: Titel van het dialoogvenster.
+VENSTERTITEL = "DSO toolkit - Verzoeken converteren"
 
 # Bron-CRS van de coördinaten in de DSO JSON-export (lon/lat, WGS84)
 SOURCE_CRS = QgsCoordinateReferenceSystem("EPSG:4326")
@@ -147,33 +149,6 @@ GPKG_CHUNK_SIZE = 10_000
 # Boven deze schaal (nationaal overzicht) worden de polygonen niet
 # gerenderd. Pas aan als gewenst.
 VISIBILITY_MAX_SCALE = 500_000
-
-
-# ---------------------------------------------------------------------------
-# QGIS plugin entry point
-# ---------------------------------------------------------------------------
-
-class DSOVerzoekenConversiePlugin:
-
-    def __init__(self, iface):
-        self.iface = iface
-        self.dlg = None
-        self.action = None
-
-    def initGui(self):
-        icon_path = os.path.join(PLUGIN_DIR, "icon.png")
-        self.action = QAction(QIcon(icon_path), "DSO verzoeken conversie", self.iface.mainWindow())
-        self.action.triggered.connect(self.run)
-        self.iface.addPluginToMenu("&DSO verzoeken conversie", self.action)
-        self.iface.addToolBarIcon(self.action)
-
-    def unload(self):
-        self.iface.removePluginMenu("&DSO verzoeken conversie", self.action)
-        self.iface.removeToolBarIcon(self.action)
-
-    def run(self):
-        self.dlg = DSOVerzoekenConversieDialog(self.iface)
-        self.dlg.exec_()
 
 
 # ---------------------------------------------------------------------------
@@ -276,7 +251,7 @@ class DSOVerzoekenConversieDialog(QDialog):
     # -- UI -----------------------------------------------------------------
 
     def _setup_ui(self):
-        self.setWindowTitle("DSO verzoeken conversie")
+        self.setWindowTitle(VENSTERTITEL)
         self.resize(440, 280)
         layout = QVBoxLayout()
 

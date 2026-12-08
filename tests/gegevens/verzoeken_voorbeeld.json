@@ -1,0 +1,370 @@
+[
+ {
+  "verzoeknummer": "2026120100001",
+  "volgnummer": "1",
+  "doelVerzoek": "Initieren",
+  "verzoekType": "Aanvraag vergunning",
+  "plichtType": "Vergunningplicht",
+  "datumIngediend": "1-12-2026",
+  "tijdIngediend": "09:15:00",
+  "recordRetrieved": "2-12-2026, 08:00:00",
+  "bevoegdGezag": {
+   "organisatieIdentificatieNummer": "00000001001234567000",
+   "naam": "Gemeente Voorbeeldstad"
+  },
+  "activiteit": [
+   {
+    "id": 101,
+    "urn": "nl.imow-gm0000.activiteit.BoomKappen",
+    "naam": "Boom kappen",
+    "subactiviteit": null
+   }
+  ],
+  "locatie": {
+   "geometrie": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.1,
+       52.05
+      ],
+      [
+       5.109999999999999,
+       52.05
+      ],
+      [
+       5.109999999999999,
+       52.059999999999995
+      ],
+      [
+       5.1,
+       52.059999999999995
+      ],
+      [
+       5.1,
+       52.05
+      ]
+     ]
+    ]
+   }
+  }
+ },
+ {
+  "verzoeknummer": "2026120100001",
+  "volgnummer": "2",
+  "doelVerzoek": "Aanvullen",
+  "verzoekType": "Aanvraag vergunning",
+  "plichtType": "Vergunningplicht",
+  "datumIngediend": "3-12-2026",
+  "tijdIngediend": "14:30:00",
+  "recordRetrieved": "4-12-2026, 08:00:00",
+  "bevoegdGezag": {
+   "organisatieIdentificatieNummer": "00000001001234567000",
+   "naam": "Gemeente Voorbeeldstad"
+  },
+  "activiteit": [
+   {
+    "id": 101,
+    "urn": "nl.imow-gm0000.activiteit.BoomKappen",
+    "naam": "Boom kappen",
+    "subactiviteit": null
+   },
+   {
+    "id": 102,
+    "urn": "nl.imow-gm0000.activiteit.GarageBouwen",
+    "naam": "Garage bouwen",
+    "subactiviteit": "Bijbehorend bouwwerk"
+   }
+  ],
+  "locatie": {
+   "geometrie": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.1,
+       52.05
+      ],
+      [
+       5.109999999999999,
+       52.05
+      ],
+      [
+       5.109999999999999,
+       52.059999999999995
+      ],
+      [
+       5.1,
+       52.059999999999995
+      ],
+      [
+       5.1,
+       52.05
+      ]
+     ]
+    ]
+   }
+  }
+ },
+ {
+  "verzoeknummer": "2026120100002",
+  "volgnummer": "1",
+  "doelVerzoek": "Indienen",
+  "verzoekType": "Melding",
+  "plichtType": "Meldingsplicht",
+  "datumIngediend": "2-12-2026",
+  "tijdIngediend": "10:00:00",
+  "recordRetrieved": "3-12-2026, 08:00:00",
+  "bevoegdGezag": {
+   "organisatieIdentificatieNummer": "00000001007654321000",
+   "naam": "Waterschap Voorbeeldland"
+  },
+  "behandeldienst": {
+   "organisatieIdentificatieNummer": "00000001002222222000",
+   "naam": "Omgevingsdienst Voorbeeldregio"
+  },
+  "activiteit": [
+   {
+    "id": 201,
+    "urn": "nl.imow-ws0000.activiteit.Lozen",
+    "naam": "Lozen van grondwater op oppervlaktewater",
+    "subactiviteit": null
+   }
+  ],
+  "locatie": {
+   "geometrie": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        5.2,
+        52.1
+       ],
+       [
+        5.21,
+        52.1
+       ],
+       [
+        5.21,
+        52.11
+       ],
+       [
+        5.2,
+        52.11
+       ],
+       [
+        5.2,
+        52.1
+       ]
+      ]
+     ],
+     [
+      [
+       [
+        5.23,
+        52.1
+       ],
+       [
+        5.24,
+        52.1
+       ],
+       [
+        5.24,
+        52.11
+       ],
+       [
+        5.23,
+        52.11
+       ],
+       [
+        5.23,
+        52.1
+       ]
+      ]
+     ]
+    ]
+   }
+  }
+ },
+ {
+  "verzoeknummer": "2026120100003",
+  "volgnummer": "1",
+  "doelVerzoek": "Indienen",
+  "verzoekType": "Aanvraag vergunning",
+  "plichtType": "Vergunningplicht",
+  "datumIngediend": "2-12-2026",
+  "tijdIngediend": "11:45:00",
+  "recordRetrieved": "3-12-2026, 08:00:00",
+  "bevoegdGezag": {
+   "organisatieIdentificatieNummer": "00000001001111111000",
+   "naam": "Provincie Voorbeeldland"
+  },
+  "activiteit": [
+   {
+    "id": 301,
+    "urn": "nl.imow-pv00.activiteit.Ontgronden",
+    "naam": "Ontgronden",
+    "subactiviteit": null
+   }
+  ],
+  "locatie": {
+   "geometrie": {
+    "type": "Point",
+    "coordinates": [
+     5.3,
+     52.2
+    ]
+   }
+  }
+ },
+ {
+  "verzoeknummer": "2026120100004",
+  "volgnummer": "1",
+  "doelVerzoek": "Initieren",
+  "verzoekType": "Aanvraag vergunning",
+  "plichtType": "Vergunningplicht",
+  "datumIngediend": "4-12-2026",
+  "tijdIngediend": "08:05:00",
+  "recordRetrieved": "5-12-2026, 08:00:00",
+  "bevoegdGezag": {
+   "organisatieIdentificatieNummer": "00000001001234567000",
+   "naam": "Gemeente Voorbeeldstad"
+  },
+  "activiteit": [
+   {
+    "id": 401,
+    "urn": "nl.imow-gm0000.activiteit.Uitrit",
+    "naam": "Uitrit aanleggen",
+    "subactiviteit": null
+   }
+  ],
+  "locatie": {
+   "geometrie": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.4,
+       52.3
+      ],
+      [
+       5.42,
+       52.32
+      ],
+      [
+       5.42,
+       52.3
+      ],
+      [
+       5.4,
+       52.32
+      ],
+      [
+       5.4,
+       52.3
+      ]
+     ]
+    ]
+   }
+  }
+ },
+ {
+  "verzoeknummer": "2026120100004",
+  "volgnummer": "999",
+  "doelVerzoek": "Intrekken",
+  "verzoekType": "Aanvraag vergunning",
+  "plichtType": "Vergunningplicht",
+  "datumIngediend": "6-12-2026",
+  "tijdIngediend": "16:20:00",
+  "recordRetrieved": "7-12-2026, 08:00:00",
+  "bevoegdGezag": {
+   "organisatieIdentificatieNummer": "00000001001234567000",
+   "naam": "Gemeente Voorbeeldstad"
+  },
+  "activiteit": [],
+  "locatie": null
+ },
+ {
+  "verzoeknummer": "2026120100002",
+  "volgnummer": "1",
+  "doelVerzoek": "Indienen",
+  "verzoekType": "Melding",
+  "plichtType": "Meldingsplicht",
+  "datumIngediend": "2-12-2026",
+  "tijdIngediend": "10:00:00",
+  "recordRetrieved": "5-12-2026, 08:00:00",
+  "bevoegdGezag": {
+   "organisatieIdentificatieNummer": "00000001007654321000",
+   "naam": "Waterschap Voorbeeldland"
+  },
+  "behandeldienst": {
+   "organisatieIdentificatieNummer": "00000001002222222000",
+   "naam": "Omgevingsdienst Voorbeeldregio"
+  },
+  "activiteit": [
+   {
+    "id": 201,
+    "urn": "nl.imow-ws0000.activiteit.Lozen",
+    "naam": "Lozen van grondwater op oppervlaktewater",
+    "subactiviteit": null
+   }
+  ],
+  "locatie": {
+   "geometrie": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        5.2,
+        52.1
+       ],
+       [
+        5.21,
+        52.1
+       ],
+       [
+        5.21,
+        52.11
+       ],
+       [
+        5.2,
+        52.11
+       ],
+       [
+        5.2,
+        52.1
+       ]
+      ]
+     ],
+     [
+      [
+       [
+        5.23,
+        52.1
+       ],
+       [
+        5.24,
+        52.1
+       ],
+       [
+        5.24,
+        52.11
+       ],
+       [
+        5.23,
+        52.11
+       ],
+       [
+        5.23,
+        52.1
+       ]
+      ]
+     ]
+    ]
+   }
+  }
+ }
+]

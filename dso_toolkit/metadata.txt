@@ -1,17 +1,26 @@
 [general]
-name=DSO verzoeken conversie
-description=Converteert DSO Verzoekenmonitor JSON-exports (STAM4/STAM5/...) naar GIS-lagen: een vlakkenlaag en puntenlaag per verzoeknummer, met genormaliseerde en gecategoriseerde attributen, en optioneel detailtabellen (proces-historie en activiteiten).
-about=Voor elk verzoeknummer wordt een enkele feature gemaakt (geometrie = alle polygoondelen samengevoegd tot een MultiPolygon, of een punt als er geen polygoon beschikbaar is). Attributen zoals bevoegd gezag, behandeldienst en activiteiten worden genormaliseerd en gecategoriseerd. Ondersteunt GeoPackage (aanbevolen, met optionele detailtabellen), GeoJSON, Shapefile en GML, en biedt keuze uit project-CRS, WGS84, Pseudo Mercator of RD New.
-version=2.3.1
+name=DSO toolkit
+description=Hulpmiddelen rond het Digitaal Stelsel Omgevingswet (DSO): exports van de Verzoekenmonitor omzetten naar GIS-lagen en polygoonlagen exporteren als locatiefilter voor TAM gerelateerd verzoeken 2.0.
+about=De DSO toolkit heeft twee functies, elk met een eigen knop. Verzoeken converteren: zet JSON-exports van de DSO Verzoekenmonitor (STAM4/STAM5/...) om naar een vlakkenlaag en een puntenlaag met een feature per verzoeknummer. Attributen zoals bevoegd gezag, behandeldienst en activiteiten worden genormaliseerd en gecategoriseerd. Ondersteunt GeoPackage (aanbevolen, met optionele detailtabellen), GeoJSON, Shapefile en GML, in project-CRS, WGS84, Pseudo Mercator of RD New. Locatiefilter exporteren: exporteert een polygoonlaag uit het project als GeoJSON-bestand (WGS84) dat bruikbaar is als locatiefilter in TAM gerelateerd verzoeken 2.0. De laag kan als geheel worden samengevoegd, gesplitst op een attribuut of geknipt met een tweede laag.
+version=3.0.0
 qgisMinimumVersion=3.40
 author=Martijn Snel
 email=msnel@fast-fox.nl
 category=Vector
 icon=icon.png
+tags=dso,omgevingswet,verzoekenmonitor,tam,geojson,locatiefilter,export
 homepage=https://www.fast-fox.nl
 tracker=https://github.com/Fast-Fox/dso-verzoeken-conversie/issues
 repository=https://github.com/Fast-Fox/dso-verzoeken-conversie
-changelog=2.3.1
+experimental=False
+deprecated=False
+changelog=3.0.0
+    - De plugin heet nu DSO toolkit en heeft twee functies onder Plug-ins > DSO toolkit, elk met een eigen knop op de werkbalk.
+    - Nieuwe functie Locatiefilter exporteren: een polygoonlaag exporteren als GeoJSON-locatiefilter voor TAM gerelateerd verzoeken 2.0 (samenvoegen, splitsen op attribuut of knippen met een tweede laag). Dit was de losse plugin TAM Geometrie Export.
+    - De functie Verzoeken converteren werkt zoals in 2.3.1.
+    - De pluginmap heet nu dso_toolkit. Verwijder de oude plugins DSO verzoeken conversie en TAM Geometrie Export voordat je deze versie installeert.
+    - De bestanden voor de categorisatie staan nu in dso_toolkit/verzoeken_conversie/categorisatie.
+    2.3.1:
     - CSV-bestanden in de map categorisatie mogen nu ook met puntkomma's gescheiden zijn, zoals Excel met Nederlandse landinstellingen ze bewaart.
     - Duidelijke foutmelding als de trefwoordentabel geen geldige regels bevat.
     - Minimale QGIS-versie gezet op 3.40 LTR; verwijzingen naar de repository toegevoegd.
