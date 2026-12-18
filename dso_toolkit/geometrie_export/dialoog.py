@@ -14,7 +14,7 @@ Qt6 kan draaien.
 
 import os
 
-from qgis.PyQt.QtCore import QCoreApplication, Qt
+from qgis.PyQt.QtCore import QCoreApplication, QEventLoop, Qt
 from qgis.PyQt.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -32,7 +32,9 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from qgis.core import Qgis, QgsFeatureRequest, QgsMapLayerProxyModel, QgsVectorLayer
+from qgis.core import (
+    Qgis, QgsCoordinateReferenceSystem, QgsFeatureRequest, QgsMapLayerProxyModel, QgsVectorLayer,
+)
 from qgis.gui import QgsFieldComboBox, QgsFileWidget, QgsMapLayerComboBox
 
 from . import exporteren
@@ -47,6 +49,10 @@ MAX_NAMEN_IN_MELDING = 8
 
 #: Aandeel van de voortgangsbalk voor het voorbereiden (de rest is schrijven).
 VOORTGANG_VOORBEREIDEN = 60
+
+# processEvents-vlag die het scherm bijwerkt maar muis en toetsenbord laat
+# wachten. De schrijfwijze verschilt tussen Qt5 en Qt6.
+_ZONDER_INVOER = getattr(QEventLoop, "ProcessEventsFlag", QEventLoop).ExcludeUserInputEvents
 
 # Enkele opsommingen hebben in nieuwere QGIS-versies een andere plek. Beide
 # varianten worden ondersteund.
@@ -77,6 +83,7 @@ class ExportDialoog(QDialog):
         self._huidige_laag = None     # voor het (los)koppelen van selectiesignalen
         self._duplicaten = []         # waarden die als bestandsnaam dubbel voorkomen
         self._laatste_voortgang = -1  # laatst getoonde percentage
+        self._bezig = False           # True zolang een export loopt
 
         self._bouw_interface()
         self._koppel_signalen()
@@ -345,12 +352,15 @@ class ExportDialoog(QDialog):
         self.voortgangsbalk.setValue(percentage)
         if tekst is not None:
             self.status_label.setText(tekst)
-        QCoreApplication.processEvents()
+        # Alleen het scherm bijwerken. Muisklikken en toetsen wachten tot de
+        # export klaar is, zodat de gebruiker tussendoor geen laag kan
+        # wijzigen of een tweede export kan starten.
+        QCoreApplication.processEvents(_ZONDER_INVOER)
 
     def _meld(self, tekst):
         """Toon een statusmelding onder de voortgangsbalk."""
         self.status_label.setText(tekst)
-        QCoreApplication.processEvents()
+        QCoreApplication.processEvents(_ZONDER_INVOER)
 
     def _fout(self, tekst):
         """Toon een foutmelding in een venster en in de statusregel."""
@@ -431,7 +441,14 @@ class ExportDialoog(QDialog):
     # --- Exporteren ---------------------------------------------------------------
 
     def _start_export(self):
-        """Voer de export uit voor de gekozen modus."""
+        """Voer de export uit voor de gekozen modus.
+
+        Tijdens het werk is het venster geblokkeerd; een tweede start wordt
+        genegeerd. Het coördinatenstelsel van de laag wordt bij de start
+        vastgelegd en tot het einde gebruikt.
+        """
+        if self._bezig:
+            return
         invoer = self._controleer_invoer()
         if invoer is None:
             return
@@ -443,6 +460,8 @@ class ExportDialoog(QDialog):
         if taak is None:
             return
 
+        bron_crs = QgsCoordinateReferenceSystem(laag.crs())  # eigen kopie
+        self._bezig = True
         self._laatste_voortgang = -1
         self.voortgangsbalk.setValue(0)
         self.export_knop.setEnabled(False)
@@ -452,9 +471,13 @@ class ExportDialoog(QDialog):
                     fractie * VOORTGANG_VOORBEREIDEN, tekst)
             )
             if voorbereiding is not None:
-                self._schrijf_en_meld(voorbereiding, laag, outputmap)
+                self._schrijf_en_meld(voorbereiding, bron_crs, outputmap)
         finally:
+            # Klikken die tijdens het werk zijn gedaan nu afhandelen, terwijl
+            # de knop nog uit staat. Anders starten ze alsnog een export.
+            QCoreApplication.processEvents()
             self.export_knop.setEnabled(True)
+            self._bezig = False
 
     def _met_wachtcursor(self, functie, *argumenten):
         """Voer rekenwerk uit met een wachtcursor.
@@ -465,6 +488,11 @@ class ExportDialoog(QDialog):
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             return functie(*argumenten)
+        except exporteren.GeometrieFout as fout:
+            QApplication.restoreOverrideCursor()
+            self._fout(f"De export is gestopt: {fout}. Er zijn geen bestanden gewijzigd.")
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            return None
         except Exception as fout:
             QApplication.restoreOverrideCursor()
             self._fout(f"De export is gestopt door een onverwachte fout: {fout}")
@@ -535,14 +563,23 @@ class ExportDialoog(QDialog):
         # De kniplaag wordt altijd volledig gebruikt; de selectie geldt
         # alleen voor de bronlaag.
         met_rest = self.rest_checkbox.isChecked()
+        # Alles wat de taak nodig heeft, wordt hier vastgelegd; tijdens het
+        # rekenen worden de lagen zelf niet meer geraadpleegd.
+        bron_crs = QgsCoordinateReferenceSystem(laag.crs())
+        knip_crs = QgsCoordinateReferenceSystem(kniplaag.crs())
+        knip_features, knip_totaal = kniplaag.getFeatures(), kniplaag.featureCount()
         return lambda voortgang: exporteren.bereid_knippen(
-            features, totaal, laag.crs(),
-            kniplaag.getFeatures(), kniplaag.featureCount(), kniplaag.crs(),
+            features, totaal, bron_crs,
+            knip_features, knip_totaal, knip_crs,
             knipveld, basisnaam, met_rest, voortgang,
         )
 
-    def _schrijf_en_meld(self, voorbereiding, laag, outputmap):
-        """Vraag zo nodig om overschrijven, schrijf de bestanden en meld het resultaat."""
+    def _schrijf_en_meld(self, voorbereiding, bron_crs, outputmap):
+        """Vraag zo nodig om overschrijven, schrijf de bestanden en meld het resultaat.
+
+        :param bron_crs: het coördinatenstelsel van de bronlaag zoals het bij
+            de start van de export was.
+        """
         if not voorbereiding.gebieden:
             oorzaak = (
                 "Geen enkel knipvlak overlapt met de bronlaag."
@@ -563,7 +600,7 @@ class ExportDialoog(QDialog):
             )
 
         resultaat = self._met_wachtcursor(
-            exporteren.schrijf, voorbereiding, outputmap, laag.crs(), voortgang
+            exporteren.schrijf, voorbereiding, outputmap, bron_crs, voortgang
         )
         if resultaat is None:
             return

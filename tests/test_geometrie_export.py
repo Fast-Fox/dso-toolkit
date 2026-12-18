@@ -7,9 +7,10 @@ beeldscherm):
 
     QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -v
 
-Met de omgevingsvariabele TAM_REPOSITORY wijs je een lokale kopie van de
-TAM2.0-Geometrie-repository aan. Zonder die variabele wordt de vergelijking
-met echte bestanden overgeslagen.
+De vergelijking met het TAM-formaat gebruikt het referentiebestand in
+tests/gegevens/tam. Met de omgevingsvariabele TAM_REPOSITORY wijs je een
+lokale kopie van de TAM2.0-Geometrie-repository aan; dan worden ook vier
+provinciebestanden daaruit vergeleken.
 """
 import glob
 import json
@@ -453,12 +454,20 @@ class DialoogTest(BasisTest):
 
 # --- Vergelijking met een getest bestand uit de repository -------------------------------
 
-@unittest.skipUnless(REPOSITORY and os.path.isdir(REPOSITORY), "TAM_REPOSITORY is niet ingesteld")
 class RepositoryTest(BasisTest):
-    def test_bestaand_bestand_komt_ongewijzigd_door_de_plugin(self):
-        """Een bestand dat in de Verzoekenmonitor werkt, als bronlaag inlezen en
-        opnieuw exporteren moet dezelfde geometrie in hetzelfde formaat geven."""
-        for bron in sorted(glob.glob(os.path.join(REPOSITORY, "Provincies", "*.geojson")))[:4]:
+    """Een bestand dat in de Verzoekenmonitor werkt, als bronlaag inlezen en
+    opnieuw exporteren moet dezelfde geometrie in hetzelfde formaat geven."""
+
+    def test_referentiebestand_komt_ongewijzigd_door_de_plugin(self):
+        self._vergelijk([os.path.join(qgis_start.GEGEVENSMAP, "tam", "Flevoland.geojson")])
+
+    @unittest.skipUnless(REPOSITORY and os.path.isdir(REPOSITORY), "TAM_REPOSITORY is niet ingesteld")
+    def test_bestanden_uit_lokale_kopie_van_de_repository(self):
+        self._vergelijk(sorted(glob.glob(os.path.join(REPOSITORY, "Provincies", "*.geojson")))[:4])
+
+    def _vergelijk(self, bronnen):
+        self.assertTrue(bronnen, "geen referentiebestanden gevonden")
+        for bron in bronnen:
             naam = os.path.splitext(os.path.basename(bron))[0]
             vl = QgsVectorLayer(bron, naam, "ogr")
             self.assertTrue(vl.isValid(), bron)

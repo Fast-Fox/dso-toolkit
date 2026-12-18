@@ -19,6 +19,7 @@ verwerking los van het dialoogvenster getest en hergebruikt kan worden.
 import json
 import math
 import os
+import tempfile
 
 from qgis.core import (
     Qgis,
@@ -48,6 +49,7 @@ BESTANDSEXTENSIE = ".geojson"
 
 #: Achtervoegsel van het tijdelijke bestand waarin eerst geschreven wordt.
 TIJDELIJK_ACHTERVOEGSEL = ".tmp"
+TIJDELIJK_VOORVOEGSEL = "dso_toolkit_"
 
 #: Geldig bereik van WGS84-coördinaten.
 WGS84_LON_BEREIK = (-180.0, 180.0)
@@ -121,19 +123,41 @@ def naar_2d(geometrie):
     return geometrie
 
 
+class GeometrieFout(Exception):
+    """Een geometriebewerking is mislukt.
+
+    Dit is iets anders dan een leeg resultaat. "Geen overlap" geeft een lege
+    geometrie terug; een mislukte bewerking geeft helemaal geen geometrie.
+    Wie dat verschil niet maakt, meldt een fout als "geen overlap".
+    """
+
+
+def _vereis_resultaat(resultaat, bewerking):
+    """Geef het resultaat van een bewerking terug, of meld dat ze mislukt is.
+
+    :raises GeometrieFout: als de bewerking geen geometrie opleverde.
+    """
+    if resultaat is None or resultaat.isNull():
+        reden = resultaat.lastError() if resultaat is not None else ""
+        raise GeometrieFout(f"{bewerking} is mislukt" + (f": {reden}" if reden else ""))
+    return resultaat
+
+
 def maak_geldige_polygoon(geometrie):
     """Repareer een geometrie en lever een geldig, tweedimensionaal vlak.
 
     :param geometrie: ruwe QgsGeometry uit een feature of bewerking.
     :returns: geldige polygon-/multipolygon-geometrie, of ``None`` als de
         geometrie leeg is of geen polygoondeel bevat.
+    :raises GeometrieFout: als het herstellen van een ongeldige geometrie
+        mislukt.
     """
     if geometrie is None or geometrie.isNull() or geometrie.isEmpty():
         return None
 
     geometrie = naar_2d(QgsGeometry(geometrie))
     if not geometrie.isGeosValid():
-        geometrie = geometrie.makeValid()
+        geometrie = _vereis_resultaat(geometrie.makeValid(), "het herstellen van de geometrie")
 
     return extraheer_polygonen(geometrie)
 
@@ -147,11 +171,14 @@ def combineer_tot_multipolygon(geometrieen):
     :param geometrieen: lijst met QgsGeometry-polygonen (zelfde CRS).
     :returns: één geldige MultiPolygon-QgsGeometry, of ``None`` bij een
         leeg resultaat.
+    :raises GeometrieFout: als het samenvoegen mislukt.
     """
     if not geometrieen:
         return None
 
-    samengevoegd = maak_geldige_polygoon(QgsGeometry.unaryUnion(geometrieen))
+    samengevoegd = maak_geldige_polygoon(
+        _vereis_resultaat(QgsGeometry.unaryUnion(geometrieen), "het samenvoegen")
+    )
     if samengevoegd is None or samengevoegd.isEmpty():
         return None
 
@@ -166,8 +193,11 @@ def knip_geometrie(bron_geometrie, knipvlak):
     :param knipvlak: knipvlak-QgsGeometry, in hetzelfde CRS als de bron.
     :returns: geldige MultiPolygon, of ``None`` als er geen overlappend
         vlak is (alleen raken aan een rand telt niet als overlap).
+    :raises GeometrieFout: als het knippen mislukt.
     """
-    doorsnede = maak_geldige_polygoon(bron_geometrie.intersection(knipvlak))
+    doorsnede = maak_geldige_polygoon(
+        _vereis_resultaat(bron_geometrie.intersection(knipvlak), "het knippen")
+    )
     if doorsnede is None or doorsnede.isEmpty():
         return None
     doorsnede.convertToMultiType()
@@ -180,10 +210,16 @@ def rest_geometrie(bron_geometrie, alle_knipvlakken):
     :param bron_geometrie: volledige (samengevoegde) brongeometrie.
     :param alle_knipvlakken: lijst met alle knipgeometrieën (zelfde CRS).
     :returns: geldige MultiPolygon, of ``None`` als er geen rest is.
+    :raises GeometrieFout: als het samenvoegen van de knipvlakken of het
+        bepalen van het verschil mislukt.
     """
     if alle_knipvlakken:
-        totaal_knipvlak = QgsGeometry.unaryUnion(alle_knipvlakken)
-        rest = bron_geometrie.difference(totaal_knipvlak)
+        totaal_knipvlak = _vereis_resultaat(
+            QgsGeometry.unaryUnion(alle_knipvlakken), "het samenvoegen van de knipvlakken"
+        )
+        rest = _vereis_resultaat(
+            bron_geometrie.difference(totaal_knipvlak), "het bepalen van het restgebied"
+        )
     else:
         rest = bron_geometrie
 
@@ -205,11 +241,17 @@ def transformeer(geometrie, van_crs, naar_crs):
     :returns: getransformeerde kopie van de geometrie.
     :raises ValueError: als de transformatie mislukt.
     """
+    # Met een ongeldig stelsel rekent QGIS niets om en meldt het toch succes.
+    if not van_crs.isValid() or not naar_crs.isValid():
+        raise ValueError("Herprojectie is mislukt: een van de lagen heeft geen geldig coördinatenstelsel.")
+
     kopie = QgsGeometry(geometrie)
     if van_crs == naar_crs:
         return kopie
 
     transformatie = QgsCoordinateTransform(van_crs, naar_crs, QgsProject.instance())
+    if not transformatie.isValid():
+        raise ValueError("Herprojectie is mislukt: tussen deze coördinatenstelsels kan niet worden omgerekend.")
     try:
         resultaat = kopie.transform(transformatie)
     except Exception as fout:  # QgsCsException bij onmogelijke omrekening
@@ -389,22 +431,29 @@ def schrijf_gebied(pad, naam, geometrie, bron_crs):
     if wgs84 is None:
         return "na herprojectie bleef geen vlak over"
 
-    tijdelijk = pad + TIJDELIJK_ACHTERVOEGSEL
+    # Een unieke tijdelijke naam in dezelfde map: een bestand dat toevallig
+    # <naam>.geojson.tmp heet, wordt zo nooit overschreven.
+    tijdelijk = None
     try:
-        with open(tijdelijk, "w", encoding="utf-8") as bestand:
+        handvat, tijdelijk = tempfile.mkstemp(
+            prefix=TIJDELIJK_VOORVOEGSEL, suffix=TIJDELIJK_ACHTERVOEGSEL,
+            dir=os.path.dirname(pad) or ".",
+        )
+        with os.fdopen(handvat, "w", encoding="utf-8") as bestand:
             json.dump(maak_feature_collection(naam, wgs84), bestand, ensure_ascii=False)
         geldig, melding = controleer_geojson_bestand(tijdelijk)
         if not geldig:
-            os.remove(tijdelijk)
             return f"controle mislukt: {melding}"
         os.replace(tijdelijk, pad)
+        tijdelijk = None  # staat nu op zijn plek
     except OSError as fout:
-        if os.path.exists(tijdelijk):
+        return f"schrijven mislukt: {fout}"
+    finally:
+        if tijdelijk is not None and os.path.exists(tijdelijk):
             try:
                 os.remove(tijdelijk)
             except OSError:
-                pass
-        return f"schrijven mislukt: {fout}"
+                pass  # een achtergebleven tijdelijk bestand is geen reden om te falen
 
     return None
 

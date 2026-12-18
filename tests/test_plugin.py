@@ -105,6 +105,28 @@ class PluginTest(unittest.TestCase):
         self.assertEqual(self.iface.werkbalk, [])
         self.assertFalse(dialoog.isVisible())
 
+    def test_uitschakelen_en_opnieuw_laden_met_een_open_exportvenster(self):
+        """Na uitschakelen mag het oude venster niet meer reageren op het
+        project, en een opnieuw geladen plugin moet gewoon werken."""
+        from qgis.core import QgsProject, QgsVectorLayer
+        self.iface.werkbalk[1].trigger()
+        oud_venster = self.plugin.dialogen["geometrie_export"]
+        self.plugin.unload()
+        self.assertFalse(oud_venster.isVisible())
+
+        # Wijzigingen in het project na het uitschakelen geven geen fout.
+        laag = QgsVectorLayer("Polygon?crs=EPSG:28992&field=naam:string", "na_uitschakelen", "memory")
+        QgsProject.instance().addMapLayer(laag)
+        QgsProject.instance().removeMapLayer(laag.id())
+
+        self.plugin = dso_toolkit.classFactory(self.iface)
+        self.plugin.initGui()
+        self.assertEqual(len(self.iface.werkbalk), 2)
+        self.iface.werkbalk[1].trigger()
+        nieuw_venster = self.plugin.dialogen["geometrie_export"]
+        self.assertIsNot(nieuw_venster, oud_venster)
+        self.assertTrue(nieuw_venster.isVisible())
+
     def test_elke_functie_verwijst_naar_een_bestaande_klasse(self):
         for functie in plugin_main.FUNCTIES:
             module = importlib.import_module(functie.module, package="dso_toolkit")

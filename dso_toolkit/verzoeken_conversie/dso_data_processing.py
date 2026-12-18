@@ -17,6 +17,8 @@ geen externe geometriebibliotheek (zoals shapely) nodig is.
 
 import re
 from collections import Counter, defaultdict
+from datetime import date, datetime
+from decimal import Decimal
 
 from .activiteit_categorisatie import (
     categorize_activiteit,
@@ -104,28 +106,60 @@ ACTIVITEIT_GEOMETRY_FIELDS = [
 # ---------------------------------------------------------------------------
 
 _DATE_RE = re.compile(r"^\s*(\d{1,2})-(\d{1,2})-(\d{4})\s*$")
+_TIME_RE = re.compile(r"^\s*(\d{1,2}):(\d{2}):(\d{2})\s*$")
+
+
+def lees_datum(date_str):
+    """Lees 'D-M-JJJJ' als :class:`datetime.date`.
+
+    Geeft ``None`` bij een onbekend formaat of een datum die niet bestaat
+    (zoals 31-2-2026)."""
+    if not isinstance(date_str, str):
+        return None
+    m = _DATE_RE.match(date_str)
+    if not m:
+        return None
+    dag, maand, jaar = (int(deel) for deel in m.groups())
+    try:
+        return date(jaar, maand, dag)
+    except ValueError:
+        return None
+
+
+def lees_tijdstip(dt_str):
+    """Lees 'D-M-JJJJ, U:MM:SS' als :class:`datetime.datetime`.
+
+    Zo staat ``recordRetrieved`` in de export: de dag met één of twee
+    cijfers, het uur in de praktijk altijd met twee. Een uur met één cijfer
+    wordt ook gelezen. De export noemt geen tijdzone; tijdstippen worden
+    alleen onderling vergeleken. Geeft ``None`` bij een onbekend formaat of
+    een tijdstip dat niet bestaat."""
+    if not isinstance(dt_str, str) or "," not in dt_str:
+        return None
+    datumdeel, _, tijddeel = dt_str.partition(",")
+    datum = lees_datum(datumdeel)
+    m = _TIME_RE.match(tijddeel)
+    if datum is None or not m:
+        return None
+    uur, minuut, seconde = (int(deel) for deel in m.groups())
+    try:
+        return datetime(datum.year, datum.month, datum.day, uur, minuut, seconde)
+    except ValueError:
+        return None
 
 
 def parse_nl_date(date_str):
-    """Zet 'D-M-YYYY' om naar ISO 'YYYY-MM-DD'. Geeft '' bij onbekend formaat."""
-    if not date_str:
-        return ""
-    m = _DATE_RE.match(date_str)
-    if not m:
-        return ""
-    d, mo, y = m.groups()
-    return f"{y}-{int(mo):02d}-{int(d):02d}"
+    """Zet 'D-M-YYYY' om naar ISO 'YYYY-MM-DD'. Geeft '' bij een onbekend
+    formaat of een datum die niet bestaat."""
+    datum = lees_datum(date_str)
+    return datum.isoformat() if datum else ""
 
 
 def parse_nl_datetime(dt_str):
-    """Zet 'D-M-YYYY, HH:MM:SS' om naar ISO 'YYYY-MM-DD HH:MM:SS'."""
-    if not dt_str or "," not in dt_str:
-        return ""
-    date_part, _, time_part = dt_str.partition(",")
-    iso_date = parse_nl_date(date_part)
-    if not iso_date:
-        return ""
-    return f"{iso_date} {time_part.strip()}"
+    """Zet 'D-M-YYYY, HH:MM:SS' om naar ISO 'YYYY-MM-DD HH:MM:SS'. Geeft ''
+    bij een onbekend formaat of een tijdstip dat niet bestaat."""
+    tijdstip = lees_tijdstip(dt_str)
+    return tijdstip.strftime("%Y-%m-%d %H:%M:%S") if tijdstip else ""
 
 
 # ---------------------------------------------------------------------------
@@ -140,33 +174,63 @@ def _polygon_coords_to_wkt(coords):
     return "(" + ", ".join(_ring_to_wkt(ring) for ring in coords) + ")"
 
 
+def _is_positie(punt):
+    """Een positie is een lijst van minstens twee getallen (x, y)."""
+    return (
+        isinstance(punt, (list, tuple)) and len(punt) >= 2
+        and all(isinstance(c, (int, float, Decimal)) and not isinstance(c, bool) for c in punt[:2])
+    )
+
+
+def _is_bruikbaar_vlak(coords):
+    """Een vlak is bruikbaar als de buitenring minstens vier posities heeft.
+
+    Gaten (de volgende ringen) worden niet beoordeeld; een onbruikbaar gat
+    wordt bij het wegschrijven door de geometriecontrole opgevangen."""
+    if not isinstance(coords, (list, tuple)) or not coords:
+        return False
+    buitenring = coords[0]
+    return (
+        isinstance(buitenring, (list, tuple)) and len(buitenring) >= 4
+        and all(_is_positie(punt) for punt in buitenring)
+    )
+
+
 def collect_polygon_parts(geometry):
     """Verzamel alle Polygon-onderdelen (elk als lijst van rings, dus het
     'coordinates'-formaat van een GeoJSON Polygon) uit een geometrie die
-    een Polygon, MultiPolygon of GeometryCollection kan zijn."""
+    een Polygon, MultiPolygon of GeometryCollection kan zijn.
+
+    Lege of onbruikbare vlakken (zonder buitenring van minstens vier
+    posities) worden overgeslagen, zodat er geen leeg object in de laag
+    komt."""
     parts = []
-    if not geometry:
+    if not isinstance(geometry, dict):
         return parts
     gtype = geometry.get("type")
+    coords = geometry.get("coordinates")
     if gtype == "Polygon":
-        parts.append(geometry["coordinates"])
+        if _is_bruikbaar_vlak(coords):
+            parts.append(coords)
     elif gtype == "MultiPolygon":
-        parts.extend(geometry["coordinates"])
+        if isinstance(coords, (list, tuple)):
+            parts.extend(vlak for vlak in coords if _is_bruikbaar_vlak(vlak))
     elif gtype == "GeometryCollection":
-        for g in geometry.get("geometries", []):
+        for g in geometry.get("geometries") or []:
             parts.extend(collect_polygon_parts(g))
     return parts
 
 
 def first_point(geometry):
     """Geef de coordinaten van het eerste Point in de geometrie, of None."""
-    if not geometry:
+    if not isinstance(geometry, dict):
         return None
     gtype = geometry.get("type")
     if gtype == "Point":
-        return geometry.get("coordinates")
+        coords = geometry.get("coordinates")
+        return coords if _is_positie(coords) else None
     if gtype == "GeometryCollection":
-        for g in geometry.get("geometries", []):
+        for g in geometry.get("geometries") or []:
             p = first_point(g)
             if p:
                 return p
@@ -266,6 +330,94 @@ def bepaal_bevoegd_gezag_soort(bg_categorie, bg_naam, bg_oin, bd_naam, bd_oin):
 
 
 # ---------------------------------------------------------------------------
+# Invoercontrole
+# ---------------------------------------------------------------------------
+
+#: Hoeveel fouten een foutmelding hooguit opsomt.
+MAX_GEMELDE_FOUTEN = 10
+
+
+class InvoerFout(ValueError):
+    """De invoer voldoet niet aan wat de conversie nodig heeft.
+
+    De tekst is bedoeld voor de gebruiker en noemt het bestand, de positie
+    van het record en het veld."""
+
+
+def volgnummer_sleutel(waarde):
+    """Geef een volgnummer als getal, of ``None`` als het geen getal is.
+
+    In de export is een volgnummer tekst van drie cijfers ('000', '001',
+    '999' voor een intrekking). Om records te vergelijken telt de waarde,
+    niet de schrijfwijze: 1, '1' en '001' zijn hetzelfde volgnummer."""
+    if isinstance(waarde, bool):
+        return None
+    if isinstance(waarde, int):
+        return waarde if waarde >= 0 else None
+    if isinstance(waarde, str) and waarde.strip().isdigit():
+        return int(waarde.strip())
+    return None
+
+
+def _controleer_record(record):
+    """Geef de problemen van één record als lijst ``(veld, uitleg)``."""
+    if not isinstance(record, dict):
+        return [("", "is geen object maar " + type(record).__name__)]
+    problemen = []
+    verzoeknummer = record.get("verzoeknummer")
+    if not isinstance(verzoeknummer, str) or not verzoeknummer.strip():
+        problemen.append(("verzoeknummer", "ontbreekt of is geen tekst"))
+    if volgnummer_sleutel(record.get("volgnummer")) is None:
+        problemen.append(("volgnummer", "ontbreekt of is geen getal"))
+    for veld in ("bevoegdGezag", "behandeldienst", "locatie"):
+        if record.get(veld) is not None and not isinstance(record[veld], dict):
+            problemen.append((veld, "is geen object"))
+    locatie = record.get("locatie")
+    if isinstance(locatie, dict) and locatie.get("geometrie") is not None \
+            and not isinstance(locatie["geometrie"], dict):
+        problemen.append(("locatie.geometrie", "is geen object"))
+    activiteiten = record.get("activiteit")
+    if activiteiten is not None:
+        if not isinstance(activiteiten, list):
+            problemen.append(("activiteit", "is geen lijst"))
+        elif any(not isinstance(a, dict) for a in activiteiten):
+            problemen.append(("activiteit", "bevat een element dat geen object is"))
+    return problemen
+
+
+def controleer_records(records, bestandsnaam):
+    """Controleer of een ingelezen bestand te verwerken is.
+
+    Gecontroleerd wordt wat de conversie gebruikt: de hoofdstructuur is een
+    lijst, elk record is een object met een verzoeknummer (tekst) en een
+    volgnummer (getal, als tekst of als getal), en de onderdelen
+    bevoegdGezag, behandeldienst, locatie en activiteit hebben de juiste
+    vorm als ze aanwezig zijn.
+
+    :raises InvoerFout: met het bestand, de positie van het record (vanaf 1),
+        het veld en zo mogelijk het verzoeknummer. Er worden hooguit
+        :data:`MAX_GEMELDE_FOUTEN` fouten opgesomd.
+    """
+    if not isinstance(records, list):
+        raise InvoerFout(f"'{bestandsnaam}' bevat geen lijst met verzoeken zoals verwacht.")
+    regels = []
+    aantal = 0
+    for positie, record in enumerate(records, start=1):
+        for veld, uitleg in _controleer_record(record):
+            aantal += 1
+            if len(regels) < MAX_GEMELDE_FOUTEN:
+                nummer = record.get("verzoeknummer") if isinstance(record, dict) else None
+                bij = f" (verzoek {nummer})" if isinstance(nummer, str) and nummer.strip() else ""
+                waar = f"veld {veld} " if veld else ""
+                regels.append(f"record {positie}{bij}: {waar}{uitleg}")
+    if aantal:
+        meer = f"\n... en nog {aantal - len(regels)} fout(en)." if aantal > len(regels) else ""
+        raise InvoerFout(
+            f"'{bestandsnaam}' kan niet worden verwerkt:\n" + "\n".join(regels) + meer
+        )
+
+
+# ---------------------------------------------------------------------------
 # Hoofdverwerking
 # ---------------------------------------------------------------------------
 
@@ -292,11 +444,17 @@ def _volgnummer_sort_key(record):
     """Sorteersleutel voor volgnummer. Valt terug op een hoog getal voor
     onverwachte/non-numerieke waarden, zodat toekomstige STAM-versies met
     een afwijkend formaat niet meteen een fout geven."""
-    v = record.get("volgnummer", "0")
-    try:
-        return int(v)
-    except (TypeError, ValueError):
-        return 10**9
+    sleutel = volgnummer_sleutel(record.get("volgnummer", "0"))
+    return 10**9 if sleutel is None else sleutel
+
+
+def _actualiteit_sleutel(record):
+    """Sorteersleutel voor "meest actueel": eerst het tijdstip waarop het
+    record is opgehaald, bij gelijke tijdstippen het hoogste volgnummer.
+
+    Een record zonder leesbaar tijdstip telt als het oudste."""
+    return (lees_tijdstip(record.get("recordRetrieved")) or datetime.min,
+            _volgnummer_sort_key(record))
 
 
 def process_records(records, progress_callback=None):
@@ -331,17 +489,20 @@ def process_records(records, progress_callback=None):
         first = entries_sorted[0]
         last = entries_sorted[-1]
 
-        # Geometrie is gelijk over alle volgnummers van een verzoek; pak de
-        # eerste die er een heeft.
-        geometry = None
-        for e in entries_sorted:
-            locatie = e.get("locatie")
-            if locatie and locatie.get("geometrie"):
-                geometry = locatie["geometrie"]
-                break
+        # Het meest actuele record: het laatst opgehaalde. Een wijziging van
+        # het bevoegd gezag of de behandeldienst komt in de export als een
+        # nieuw record met een later tijdstip in recordRetrieved.
+        actueel = max(entries_sorted, key=_actualiteit_sleutel)
 
-        polygon_parts = collect_polygon_parts(geometry)
-        point_coords = None if polygon_parts else first_point(geometry)
+        # Geometrie is gelijk over alle volgnummers van een verzoek; pak de
+        # eerste die bruikbaar is.
+        polygon_parts, point_coords = [], None
+        for e in entries_sorted:
+            geometry = (e.get("locatie") or {}).get("geometrie")
+            polygon_parts = collect_polygon_parts(geometry)
+            point_coords = None if polygon_parts else first_point(geometry)
+            if polygon_parts or point_coords:
+                break
 
         if polygon_parts:
             geometry_type = "polygon"
@@ -354,20 +515,23 @@ def process_records(records, progress_callback=None):
         status = _status_from_doelen(doelen)
         aantal_aanvullingen = doelen.count("Aanvullen")
 
-        # bevoegdGezag (in de praktijk gelijk voor alle records van een verzoek)
-        bg = first.get("bevoegdGezag") or {}
+        # Bevoegd gezag en behandeldienst kunnen tijdens de behandeling
+        # wijzigen; de actuele stand staat in het laatst opgehaalde record.
+        bg = actueel.get("bevoegdGezag") or {}
         bg_oin = bg.get("organisatieIdentificatieNummer", "")
         bg_naam = bg_lookup.get(bg_oin, bg.get("naam", ""))
         bg_categorie = categorize_organisatie(bg_naam)
 
-        # behandeldienst: van het meest recente record dat er een heeft
-        bd_naam, bd_oin = "", ""
-        for e in reversed(entries_sorted):
-            bd = e.get("behandeldienst")
-            if bd:
-                bd_oin = bd.get("organisatieIdentificatieNummer", "")
-                bd_naam = bd_lookup.get(bd_oin, bd.get("naam", ""))
-                break
+        # Een lege behandeldienst in het actuele record betekent dat er nu
+        # geen behandeldienst is (nooit ingesteld, of later verwijderd).
+        bd = actueel.get("behandeldienst") or {}
+        bd_oin = bd.get("organisatieIdentificatieNummer", "")
+        bd_naam = bd_lookup.get(bd_oin, bd.get("naam", "")) if bd else ""
+
+        # Laatste update: het laatste tijdstip waarop een record van dit
+        # verzoek is opgehaald.
+        tijdstippen = [t for t in (lees_tijdstip(e.get("recordRetrieved")) for e in entries_sorted) if t]
+        laatste_update = max(tijdstippen) if tijdstippen else None
 
         activiteiten = last.get("activiteit") or []
         activiteit_namen_lijst = [a.get("naam", "") for a in activiteiten]
@@ -400,7 +564,7 @@ def process_records(records, progress_callback=None):
             "behandeldienstNaam": bd_naam,
             "behandeldienstOIN": bd_oin,
             "datumIngediend": parse_nl_date(first.get("datumIngediend", "")),
-            "datumLaatsteUpdate": parse_nl_datetime(last.get("recordRetrieved", "")),
+            "datumLaatsteUpdate": laatste_update.strftime("%Y-%m-%d %H:%M:%S") if laatste_update else "",
             "aantalAanvullingen": aantal_aanvullingen,
             "aantalActiviteiten": len(activiteiten),
             "aantalPolygonen": len(polygon_parts),
@@ -477,7 +641,7 @@ def activiteit_geometry_rows(result):
     return rows
 
 
-def merge_records(records_per_file):
+def merge_records(records_per_file, rapport=None):
     """Combineer records uit meerdere STAM-exportbestanden tot één lijst,
     met deduplicatie op (verzoeknummer, volgnummer).
 
@@ -487,25 +651,42 @@ def merge_records(records_per_file):
     de ene export, een aanvulling in de andere) toch als één compleet
     verzoek verwerkt worden.
 
-    Als hetzelfde (verzoeknummer, volgnummer) in meerdere bestanden
-    voorkomt (bv. door overlappende exportperiodes), wordt de versie met
-    de meest recente 'recordRetrieved' bewaard.
+    Als hetzelfde (verzoeknummer, volgnummer) vaker voorkomt, wordt het
+    record met het laatste tijdstip in 'recordRetrieved' bewaard. Dat gebeurt
+    ook binnen één export: een wijziging van de behandeldienst levert daar
+    een tweede record met hetzelfde volgnummer en een later tijdstip op.
+    Volgnummers worden op waarde vergeleken (1, '1' en '001' zijn gelijk).
 
-    records_per_file: lijst van lijsten records (zoals geladen uit elk
-    JSON-bestand).
+    Hebben twee records hetzelfde tijdstip maar een andere inhoud, dan is
+    niet te zeggen welk actueel is. Het eerst gelezen record blijft dan
+    staan en het geval wordt geteld in het rapport.
+
+    :param records_per_file: lijst van lijsten records (zoals geladen uit
+        elk JSON-bestand).
+    :param rapport: optionele dict die wordt aangevuld met ``dubbel`` (aantal
+        overgeslagen dubbele records) en ``conflicten`` (lijst
+        ``(verzoeknummer, volgnummer)`` met gelijk tijdstip en andere inhoud).
     """
     best = {}
+    dubbel = 0
+    conflicten = []
     for records in records_per_file:
         for r in records:
-            key = (r.get("verzoeknummer"), r.get("volgnummer"))
+            key = (r.get("verzoeknummer"), volgnummer_sleutel(r.get("volgnummer")))
             existing = best.get(key)
             if existing is None:
                 best[key] = r
                 continue
-            new_ts = parse_nl_datetime(r.get("recordRetrieved", ""))
-            old_ts = parse_nl_datetime(existing.get("recordRetrieved", ""))
+            dubbel += 1
+            new_ts = lees_tijdstip(r.get("recordRetrieved")) or datetime.min
+            old_ts = lees_tijdstip(existing.get("recordRetrieved")) or datetime.min
             if new_ts > old_ts:
                 best[key] = r
+            elif new_ts == old_ts and r != existing:
+                conflicten.append((r.get("verzoeknummer"), r.get("volgnummer")))
+    if rapport is not None:
+        rapport["dubbel"] = dubbel
+        rapport["conflicten"] = conflicten
     return list(best.values())
 
 

@@ -5,7 +5,7 @@ DSO Verzoeken conversie plugin.
 
 Elke hoofdcategorie krijgt een eigen kleur. Gecombineerde categorieën
 (bv. "Bouwen + Slopen") erven de kleur van de EERSTE categorie
-(bepaald door CATEGORY_ORDER) en worden 45% opgelicht richting wit,
+(bepaald door categorie_volgorde.csv) en worden 45% opgelicht richting wit,
 zodat ze visueel gegroepeerd zijn bij hun primaire categorie maar
 onderscheidbaar blijven van de enkelvoudige variant.
 
@@ -16,8 +16,8 @@ combinaties gedekt met slechts 20 regels, zonder dat ze hoeven te worden
 opgesomd.
 
 Als je kleuren wilt aanpassen: pas BASE_COLORS_HEX hieronder aan en
-herlaad de plugin (of start QGIS opnieuw). CATEGORY_ORDER moet overeenkomen
-met de volgorde in categorisatie/categorie_volgorde.csv.
+herlaad de plugin (of start QGIS opnieuw). De categorieën zelf en hun
+volgorde staan in categorisatie/categorie_volgorde.csv.
 """
 
 import os
@@ -33,19 +33,12 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QVariant
 from qgis.PyQt.QtGui import QColor
 
-CATEGORY_ORDER = [
-    "Bouwen",
-    "Slopen",
-    "Groen & natuur",
-    "Bodem",
-    "Water",
-    "Kabels, leidingen & infra",
-    "Milieu, veiligheid & opslag",
-    "Erfgoed & monumenten",
-    "Regelgeving & procedures",
-    "Overig",
-]
+from .activiteit_categorisatie import categorie_volgorde
 
+# De categorieën en hun volgorde komen uit categorie_volgorde.csv (zie
+# activiteit_categorisatie.categorie_volgorde). De kleuren staan hier. Een
+# categorie die in het CSV-bestand is toegevoegd maar hier geen kleur heeft,
+# krijgt de grijze terugvalkleur; voeg haar kleur dan toe aan BASE_COLORS_HEX.
 BASE_COLORS_HEX = {
     "Bouwen":                      "#E8820C",
     "Slopen":                      "#C0392B",
@@ -113,7 +106,7 @@ def _build_renderer(field_name, is_polygon):
     make_symbol = _fill_symbol if is_polygon else _marker_symbol
     root_rule = QgsRuleBasedRenderer.Rule(None)
 
-    for cat in CATEGORY_ORDER:
+    for cat in categorie_volgorde():
         base_hex = BASE_COLORS_HEX.get(cat, _FALLBACK_COLOR)
         base_color = QColor(base_hex)
         esc = cat.replace("'", "''")
@@ -407,73 +400,92 @@ def save_styles_to_gpkg(layer, repaint=True):
     De eerste stijl uit STIJLEN wordt als standaard opgeslagen
     (useAsDefault=True), de overige als alternatieve stijlen.
 
-    BELANGRIJK: repaint=False wordt doorgegeven aan alle tussenliggende
-    stijlwisselingen om te voorkomen dat een laag met 1M+ features meerdere
-    keren opnieuw gerenderd wordt. Slechts één triggerRepaint() aan het einde.
+    repaint=False wordt doorgegeven aan alle tussenliggende stijlwisselingen,
+    zodat een grote laag niet meerdere keren opnieuw getekend wordt.
 
-    Geeft True terug als het opslaan is gelukt, anders False."""
+    :returns: lijst met foutteksten; leeg als alle stijlen zijn opgeslagen.
+    """
     if layer is None or not layer.isValid():
-        return False
-    try:
-        # Geen repaint tijdens opslaan — voorkomt meermaals volledig
-        # renderen bij grote lagen. Van achteren naar voren, zodat de
-        # standaardstijl als laatste actief is.
-        for i, (naam, stijl_fn, veld, sf_veld, _suffix) in enumerate(reversed(STIJLEN)):
-            is_standaard = (i == len(STIJLEN) - 1)
-            echte_veldnaam = _veldnaam_in_laag(layer, veld, sf_veld)
-            if echte_veldnaam is None:
-                continue
+        return ["de laag is niet te openen"]
+    fouten = []
+    # Van achteren naar voren, zodat de standaardstijl als laatste actief is.
+    for i, (naam, stijl_fn, veld, sf_veld, _suffix) in enumerate(reversed(STIJLEN)):
+        is_standaard = (i == len(STIJLEN) - 1)
+        echte_veldnaam = _veldnaam_in_laag(layer, veld, sf_veld)
+        if echte_veldnaam is None:
+            continue
+        try:
             stijl_fn(layer, echte_veldnaam, repaint=False)
-            layer.saveStyleToDatabase(
+            # saveStyleToDatabase geeft een fouttekst terug; leeg betekent gelukt.
+            fout = layer.saveStyleToDatabase(
                 naam,
                 f"Categorisatie op {veld}" + (" (standaard)" if is_standaard else ""),
                 is_standaard, ""
             )
-        # Render EENMALIG, met de standaardstijl actief (tenzij de
-        # aanroeper zelf nog een repaint doet, zoals na register_layer_styles)
-        if repaint:
-            layer.triggerRepaint()
-        return True
-    except Exception:
-        apply_activiteit_style(layer, repaint=True)  # herstel altijd, ook bij fout
-        return False
+        except Exception as e:  # stijlen mogen de conversie niet afbreken
+            fout = str(e) or type(e).__name__
+        if fout:
+            fouten.append(f"{naam}: {fout}")
+    if repaint:
+        layer.triggerRepaint()
+    return fouten
 
 
-def generate_style_qml(base_path):
-    """Schrijf alle stijlen uit STIJLEN als .qml-bestanden naast het
-    uitvoerbestand.
+#: Achtervoegsel van de stijlbestanden voor puntenlagen.
+ACHTERVOEGSEL_PUNTEN = "_punten"
 
-    Altijd gegenereerd, ongeacht het uitvoerformaat, zodat gebruikers van
-    GeoJSON, Shapefile of GML de stijlen via Laag-eigenschappen →
-    Stijl → Stijl laden kunnen toepassen.
 
-    Gegenereerde bestanden:
-        {base_path}_stijl_activiteit.qml          (activiteitCategorie)
-        {base_path}_stijl_bevoegdgezag.qml        (bevoegdGezagCategorie)
-        {base_path}_stijl_bevoegdgezagsoort.qml   (bevoegdGezagSoort)
+def qml_paden(base_path):
+    """Alle stijlbestanden die naast een uitvoerbestand kunnen komen: per
+    stijl een bestand voor vlakken en een voor punten."""
+    paden = []
+    for _naam, _fn, _veld, _sf_veld, suffix in STIJLEN:
+        paden.append(f"{base_path}_{suffix}.qml")
+        paden.append(f"{base_path}_{suffix}{ACHTERVOEGSEL_PUNTEN}.qml")
+    return paden
 
-    Geeft een tuple met evenveel paden als STIJLEN terug, in dezelfde
-    volgorde. Paden zijn None als het schrijven van dat bestand mislukt is."""
-    saved = []
 
-    for _naam, style_fn, field_name, _sf_veld, suffix in STIJLEN:
-        qml_path = f"{base_path}_{suffix}.qml"
-        try:
-            tmp = QgsVectorLayer(
-                "MultiPolygon?crs=EPSG:4326", "_qml_tmp", "memory"
-            )
-            pr = tmp.dataProvider()
-            pr.addAttributes([QgsField(field_name, QVariant.String)])
-            tmp.updateFields()
-            # repaint=False: tijdelijke geheugenlaag nooit naar canvas sturen
-            style_fn(tmp, field_name, repaint=False)
+def generate_style_qml(base_path, vlakken=True, punten=False, shapefile=False):
+    """Schrijf de stijlen uit STIJLEN als .qml-bestanden naast het
+    uitvoerbestand, passend bij de lagen die er werkelijk zijn.
 
-            result = tmp.saveNamedStyle(qml_path)
-            if isinstance(result, tuple):
-                saved.append(qml_path if result[0] else None)
-            else:
-                saved.append(qml_path if not result else None)
-        except Exception:
-            saved.append(None)
+    Een stijlbestand voor vlakken werkt niet op een puntenlaag en
+    andersom. Daarom komt er per stijl een bestand voor vlakken
+    (``{base_path}_stijl_activiteit.qml``) en, als er punten zijn, een voor
+    punten (``{base_path}_stijl_activiteit_punten.qml``). Bij een Shapefile
+    verwijzen de stijlen naar de ingekorte veldnamen.
 
-    return tuple(saved)
+    :param vlakken: er is een vlakkenlaag geschreven.
+    :param punten: er is een puntenlaag geschreven.
+    :param shapefile: de uitvoer is een Shapefile.
+    :returns: tuple ``(paden, fouten)``: de geschreven bestanden en per
+        mislukt bestand een tekst met de reden.
+    """
+    paden, fouten = [], []
+    varianten = []
+    if vlakken:
+        varianten.append(("MultiPolygon", ""))
+    if punten:
+        varianten.append(("Point", ACHTERVOEGSEL_PUNTEN))
+
+    for geometrie, achtervoegsel in varianten:
+        for _naam, style_fn, veld, sf_veld, suffix in STIJLEN:
+            field_name = sf_veld if shapefile else veld
+            qml_path = f"{base_path}_{suffix}{achtervoegsel}.qml"
+            try:
+                tmp = QgsVectorLayer(f"{geometrie}?crs=EPSG:4326", "_qml_tmp", "memory")
+                pr = tmp.dataProvider()
+                pr.addAttributes([QgsField(field_name, QVariant.String)])
+                tmp.updateFields()
+                # repaint=False: tijdelijke geheugenlaag nooit naar canvas sturen
+                style_fn(tmp, field_name, repaint=False)
+                # saveNamedStyle geeft (melding, gelukt) terug.
+                melding, gelukt = tmp.saveNamedStyle(qml_path)
+                if gelukt and os.path.isfile(qml_path):
+                    paden.append(qml_path)
+                else:
+                    fouten.append(f"{os.path.basename(qml_path)}: {melding or 'niet geschreven'}")
+            except Exception as e:  # stijlen mogen de conversie niet afbreken
+                fouten.append(f"{os.path.basename(qml_path)}: {e}")
+
+    return paden, fouten

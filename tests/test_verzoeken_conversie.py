@@ -93,6 +93,14 @@ class ConversieTest(unittest.TestCase):
         historie = [r for r in self._rijen("Proces_historie") if r["verzoeknummer"] == "2026120100002"]
         self.assertEqual(len(historie), 1)
 
+    def test_slotmelding_noemt_de_aantallen(self):
+        tekst = self.meldingen[0][2]
+        self.assertIn("4 verzoeken verwerkt", tekst)
+        self.assertIn("3 als vlak", tekst)
+        self.assertIn("1 als punt", tekst)
+        self.assertNotIn("zonder bruikbare locatie", tekst)
+        self.assertIn("1 dubbele record(s) overgeslagen", tekst)
+
     def test_ongeldige_geometrie_is_hersteld(self):
         self.assertIn("1 geometrie", self.meldingen[0][2])
         self.assertIn("hersteld", self.meldingen[0][2])
@@ -103,10 +111,14 @@ class ConversieTest(unittest.TestCase):
         self.assertEqual(categorieen["Garage bouwen"], "Bouwen")
 
     def test_stijlbestanden_staan_naast_de_uitvoer(self):
+        # Per stijl een bestand voor de vlakken en een voor de punten.
         self.assertEqual(stijlbestanden_naast(self.pad), [
             "uit_stijl_activiteit.qml",
+            "uit_stijl_activiteit_punten.qml",
             "uit_stijl_bevoegdgezag.qml",
+            "uit_stijl_bevoegdgezag_punten.qml",
             "uit_stijl_bevoegdgezagsoort.qml",
+            "uit_stijl_bevoegdgezagsoort_punten.qml",
         ])
 
     def test_lagen_staan_in_het_project_met_drie_stijlen(self):

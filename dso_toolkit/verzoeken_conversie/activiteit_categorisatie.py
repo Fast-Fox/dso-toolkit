@@ -94,11 +94,20 @@ def _scheidingsteken(kopregel):
     return "," if kopregel.count(",") > kopregel.count(";") else ";"
 
 
-def _read_rows(path):
+#: Categorie voor activiteiten waar geen regel op past. Moet in
+#: categorie_volgorde.csv staan.
+RESTCATEGORIE = "Overig"
+
+
+def _read_rows(path, verplichte_kolommen=()):
     """Lees een CSV-bestand als lijst van dicts (kolomnaam -> waarde,
     waarden gestript van omliggende spaties). Negeert lege regels. Werkt met
     komma- en puntkommagescheiden bestanden, en ook met bestanden die Excel
-    met een UTF-8 BOM heeft opgeslagen."""
+    met een UTF-8 BOM heeft opgeslagen.
+
+    :param verplichte_kolommen: kolomkoppen die in de eerste regel moeten
+        staan. Ontbreekt er een, dan volgt een RuntimeError die het bestand
+        en de kolom noemt."""
     if not os.path.isfile(path):
         raise RuntimeError(f"Categorisatie-bestand niet gevonden: {path}")
     with open(path, "r", encoding="utf-8-sig", newline="") as f:
@@ -107,6 +116,14 @@ def _read_rows(path):
     reader = csv.DictReader(
         io.StringIO(tekst, newline=""), delimiter=_scheidingsteken(kopregel)
     )
+    koppen = [k.strip() for k in (reader.fieldnames or []) if k is not None]
+    ontbreekt = [k for k in verplichte_kolommen if k not in koppen]
+    if ontbreekt:
+        raise RuntimeError(
+            f"In {os.path.basename(path)} ontbreekt de kolom "
+            f"{' en '.join(repr(k) for k in ontbreekt)} in de eerste regel. "
+            f"Gevonden kolommen: {', '.join(koppen) or '(geen)'}."
+        )
     rows = []
     for row in reader:
         # Kolommen zonder kop (bv. losse cellen rechts van de tabel) hebben
@@ -122,18 +139,39 @@ def _read_rows(path):
 
 
 def _load():
+    """Lees en controleer de vier CSV-bestanden.
+
+    Naast de kolomkoppen wordt gecontroleerd dat elke categorie waar een
+    trefwoord of uitzondering naar verwijst in categorie_volgorde.csv staat.
+    Een categorie die daar ontbreekt, zou anders stil uit de samengestelde
+    categorie van een verzoek verdwijnen.
+
+    :raises RuntimeError: met een tekst voor de gebruiker die het bestand en
+        het probleem noemt.
+    """
     global _CACHE
     if _CACHE is not None:
         return _CACHE
 
-    category_order = [r["categorie"] for r in _read_rows(CATEGORY_ORDER_FILE) if r.get("categorie")]
+    category_order = [
+        r["categorie"] for r in _read_rows(CATEGORY_ORDER_FILE, ("categorie",)) if r.get("categorie")
+    ]
     if not category_order:
         raise RuntimeError(f"Geen categorieen gevonden in {CATEGORY_ORDER_FILE}")
+    if RESTCATEGORIE not in category_order:
+        raise RuntimeError(
+            f"In {os.path.basename(CATEGORY_ORDER_FILE)} ontbreekt de categorie "
+            f"'{RESTCATEGORIE}'. Die is nodig voor activiteiten waar geen regel op past."
+        )
+    bekend = set(category_order)
+    onbekend = {}  # categorie -> bestandsnaam waarin ze voor het eerst voorkomt
 
     keyword_rules = []
-    for r in _read_rows(KEYWORD_RULES_FILE):
+    for r in _read_rows(KEYWORD_RULES_FILE, ("categorie", "trefwoord")):
         if not (r.get("categorie") and r.get("trefwoord")):
             continue
+        if r["categorie"] not in bekend:
+            onbekend.setdefault(r["categorie"], os.path.basename(KEYWORD_RULES_FILE))
         trefwoord = r["trefwoord"].lower()
         match_type = (r.get("match_type") or "bevat").lower()
         if match_type not in MATCH_TYPES:
@@ -149,14 +187,23 @@ def _load():
             "ongewijzigd in de eerste regel staan."
         )
 
-    overrides = {
-        r["activiteit_naam"]: r["categorie"]
-        for r in _read_rows(OVERRIDES_FILE)
-        if r.get("activiteit_naam") and r.get("categorie")
-    }
+    overrides = {}
+    for r in _read_rows(OVERRIDES_FILE, ("activiteit_naam", "categorie")):
+        if r.get("activiteit_naam") and r.get("categorie"):
+            if r["categorie"] not in bekend:
+                onbekend.setdefault(r["categorie"], os.path.basename(OVERRIDES_FILE))
+            overrides[r["activiteit_naam"]] = r["categorie"]
+
+    if onbekend:
+        regels = "\n".join(f"  '{cat}' (in {bestand})" for cat, bestand in sorted(onbekend.items()))
+        raise RuntimeError(
+            "Deze categorieën worden gebruikt maar staan niet in "
+            f"{os.path.basename(CATEGORY_ORDER_FILE)}:\n{regels}\n"
+            "Voeg ze daar toe, of verbeter de schrijfwijze."
+        )
 
     organisatie_rules = []
-    for r in _read_rows(ORGANISATIE_RULES_FILE):
+    for r in _read_rows(ORGANISATIE_RULES_FILE, ("trefwoord", "categorie")):
         trefwoord = r.get("trefwoord", "").lower()
         categorie = r.get("categorie", "")
         match_type = (r.get("match_type") or "contains").lower()
@@ -172,6 +219,12 @@ def _load():
     return _CACHE
 
 
+def categorie_volgorde():
+    """De categorieën in de volgorde van categorie_volgorde.csv. Dit is ook
+    de volgorde in de legenda van de kaartstijl."""
+    return list(_load()["category_order"])
+
+
 def reload_rules():
     """Forceer het opnieuw inlezen van de CSV-bestanden (bv. na handmatige
     aanpassingen), zonder dat QGIS herstart hoeft te worden."""
@@ -184,7 +237,7 @@ def reload_rules():
 def categorize_activiteit(naam: str) -> str:
     """Geef de categorie voor een activiteit-omschrijving/naam."""
     if not naam:
-        return "Overig"
+        return RESTCATEGORIE
     bekend = _CATEGORIE_PER_NAAM.get(naam)
     if bekend is not None:
         return bekend
@@ -204,7 +257,7 @@ def _bepaal_categorie(naam, data):
     for categorie, _trefwoord, patroon in data["keyword_rules"]:
         if patroon.search(n):
             return categorie
-    return "Overig"
+    return RESTCATEGORIE
 
 
 def combined_category(activiteit_namen):

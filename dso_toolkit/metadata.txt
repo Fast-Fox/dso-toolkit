@@ -2,7 +2,7 @@
 name=DSO toolkit
 description=Hulpmiddelen rond het Digitaal Stelsel Omgevingswet (DSO): exports van de Verzoekenmonitor omzetten naar GIS-lagen en polygoonlagen exporteren als locatiefilter voor TAM gerelateerd verzoeken 2.0.
 about=De DSO toolkit heeft twee functies, elk met een eigen knop. Verzoeken converteren: zet JSON-exports van de DSO Verzoekenmonitor (STAM4/STAM5/...) om naar een vlakkenlaag en een puntenlaag met een feature per verzoeknummer. Attributen zoals bevoegd gezag, behandeldienst en activiteiten worden genormaliseerd en gecategoriseerd. Ondersteunt GeoPackage (aanbevolen, met optionele detailtabellen), GeoJSON, Shapefile en GML, in project-CRS, WGS84, Pseudo Mercator of RD New. Locatiefilter exporteren: exporteert een polygoonlaag uit het project als GeoJSON-bestand (WGS84) dat bruikbaar is als locatiefilter in TAM gerelateerd verzoeken 2.0. De laag kan als geheel worden samengevoegd, gesplitst op een attribuut of geknipt met een tweede laag.
-version=3.0.0
+version=3.1.0
 qgisMinimumVersion=3.40
 author=Martijn Snel
 email=msnel@fast-fox.nl
@@ -10,11 +10,22 @@ category=Vector
 icon=icon.png
 tags=dso,omgevingswet,verzoekenmonitor,tam,geojson,locatiefilter,export
 homepage=https://www.fast-fox.nl
-tracker=https://github.com/Fast-Fox/dso-verzoeken-conversie/issues
-repository=https://github.com/Fast-Fox/dso-verzoeken-conversie
+tracker=https://github.com/Fast-Fox/dso-toolkit/issues
+repository=https://github.com/Fast-Fox/dso-toolkit
 experimental=False
 deprecated=False
-changelog=3.0.0
+changelog=3.1.0
+    - Bestaande uitvoer wordt alleen na een vraag vervangen. Bij GeoPackage zegt de vraag dat het hele bestand wordt vervangen. De nieuwe uitvoer wordt eerst in een tijdelijke map geschreven en gecontroleerd; bij een fout verandert er niets aan bestaande bestanden.
+    - Een mislukte schrijfactie geeft een foutmelding in plaats van "Conversie voltooid". Na het schrijven wordt per laag geteld of alle objecten erin staan.
+    - De slotmelding noemt aantallen: verwerkte verzoeken, als vlak, als punt, zonder bruikbare locatie, overgeslagen dubbele records en herstelde geometrieën.
+    - Ongeldige invoer wordt gemeld met bestand, positie van het record en veld. Volgnummers worden op waarde vergeleken (1, "1" en "001" zijn gelijk). Een lege geometrie komt niet meer als leeg object in de laag.
+    - Bevoegd gezag en behandeldienst komen van het laatst opgehaalde record van een verzoek; een verwijderde behandeldienst blijft leeg. datumLaatsteUpdate is het laatste tijdstip waarop een record is opgehaald.
+    - Tijdens een conversie of export is het venster geblokkeerd; een tweede start wordt genegeerd.
+    - Stijlen staan altijd in het GeoPackage, ook zonder toevoegen aan het project. Er zijn aparte stijlbestanden voor punten, en bij Shapefile gebruiken ze de verkorte veldnamen. Een stijl die niet is opgeslagen, staat in de slotmelding.
+    - Een categorie in de CSV-bestanden die niet in categorie_volgorde.csv staat, geeft een foutmelding in plaats van stil te verdwijnen.
+    - Locatiefilter exporteren: de hele bestandsnaam wordt begrensd en blijft uniek; een mislukte geometriebewerking is een fout en geen "geen overlap"; bij een mislukt knipvlak wordt geen restbestand gemaakt.
+    - De voortgangsbalk blijft tussen 0 en 100 procent.
+    3.0.0:
     - De plugin heet nu DSO toolkit en heeft twee functies onder Plug-ins > DSO toolkit, elk met een eigen knop op de werkbalk.
     - Nieuwe functie Locatiefilter exporteren: een polygoonlaag exporteren als GeoJSON-locatiefilter voor TAM gerelateerd verzoeken 2.0 (samenvoegen, splitsen op attribuut of knippen met een tweede laag). Dit was de losse plugin TAM Geometrie Export.
     - De functie Verzoeken converteren werkt zoals in 2.3.1.

@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 
 from .geojson_schrijver import (
     BESTANDSEXTENSIE,
+    GeometrieFout,
     attribuut_naar_tekst,
     combineer_tot_multipolygon,
     knip_geometrie,
@@ -45,6 +46,11 @@ from .naamgeving import (
 KNIPPEN_AANDEEL_BRON = 0.35
 #: Aandeel van de voortgang voor het inlezen van de kniplaag bij knippen.
 KNIPPEN_AANDEEL_KNIPLAAG = 0.15
+
+#: Langste volledige pad dat het besturingssysteem toestaat, of ``None`` als
+#: er geen grens is die hier bewaakt hoeft te worden. Windows staat standaard
+#: 259 tekens toe.
+MAX_PADLENGTE = 259 if os.name == "nt" else None
 
 
 @dataclass
@@ -67,6 +73,9 @@ class Voorbereiding:
     zonder_overlap: int = 0
     #: ``True``/``False`` als om een restbestand is gevraagd, anders ``None``.
     rest_aanwezig: object = None
+    #: ``True`` als het restbestand is weggelaten omdat een knipvlak niet
+    #: verwerkt kon worden. Het restgebied zou dan te groot zijn.
+    rest_weggelaten: bool = False
     fouten: list = field(default_factory=list)
 
 
@@ -91,7 +100,10 @@ def _verzamel(features, totaal, voortgang, tekst, begin=0.0, aandeel=1.0):
     bruikbaar = []
     overgeslagen = 0
     for volgnummer, feature in enumerate(features, start=1):
-        geometrie = maak_geldige_polygoon(feature.geometry())
+        try:
+            geometrie = maak_geldige_polygoon(feature.geometry())
+        except GeometrieFout:
+            geometrie = None  # niet te herstellen: telt als overgeslagen
         if geometrie is None:
             overgeslagen += 1
         else:
@@ -154,11 +166,13 @@ def bereid_splitsen(features, totaal, veld, tweede_veld=None, voortgang=None):
 
     namen = maak_namen_met_tweede_veld(paren)
     for volgnummer, (naam, groep) in enumerate(zip(namen, groepen), start=1):
-        samengevoegd = combineer_tot_multipolygon(groep)
-        if samengevoegd is None:
-            uitkomst.fouten.append(f"{naam}: samenvoegen leverde geen vlak op")
-        else:
+        try:
+            samengevoegd = combineer_tot_multipolygon(groep)
+            if samengevoegd is None:
+                raise GeometrieFout("samenvoegen leverde geen vlak op")
             uitkomst.gebieden.append(Gebied(naam, samengevoegd))
+        except GeometrieFout as fout:
+            uitkomst.fouten.append(f"{naam}: {fout}")
         _meld(voortgang, 0.6 + 0.4 * volgnummer / len(namen), "Gebieden samenstellen...")
     return uitkomst
 
@@ -172,6 +186,12 @@ def bereid_knippen(features, totaal, bron_crs, knip_features, knip_totaal,
     Knipvlakken met dezelfde waarde worden eerst samengevoegd. Ze worden
     naar het stelsel van de bronlaag omgerekend, zodat de doorsnede daar
     wordt berekend. Een knipvlak zonder overlap levert geen gebied op.
+
+    Kan een knipvlak niet verwerkt worden (samenvoegen, omrekenen of knippen
+    mislukt), dan komt dat in ``fouten`` en gaan de andere knipvlakken door:
+    elk bestand staat op zichzelf. Het restbestand wordt dan niet gemaakt.
+    Het restgebied is "alles buiten alle knipvlakken"; met een ontbrekend
+    knipvlak zou het te groot zijn zonder dat iemand dat ziet.
 
     :param bron_crs: QgsCoordinateReferenceSystem van de bronlaag.
     :param knip_features: iterabel met QgsFeature-objecten van de kniplaag.
@@ -206,28 +226,41 @@ def bereid_knippen(features, totaal, bron_crs, knip_features, knip_totaal,
     begin = KNIPPEN_AANDEEL_BRON + KNIPPEN_AANDEEL_KNIPLAAG
     stap = (0.9 - begin) / max(len(namen), 1)
     alle_knipvlakken = []
+    knipvlak_mislukt = False
     for volgnummer, (naam, groep) in enumerate(zip(namen, per_waarde.values()), start=1):
         _meld(voortgang, begin + stap * volgnummer, f"Knippen: {naam}...")
-        knipvlak = combineer_tot_multipolygon(groep)
-        if knipvlak is None:
-            uitkomst.fouten.append(f"{naam}: het knipvlak leverde geen vlak op")
-            continue
         try:
+            knipvlak = combineer_tot_multipolygon(groep)
+            if knipvlak is None:
+                raise GeometrieFout("het knipvlak leverde geen vlak op")
             knipvlak = transformeer(knipvlak, knip_crs, bron_crs)
-        except ValueError as fout:
+            geknipt = knip_geometrie(bron, knipvlak)
+        except (GeometrieFout, ValueError) as fout:
             uitkomst.fouten.append(f"{naam}: {fout}")
+            knipvlak_mislukt = True
             continue
         alle_knipvlakken.append(knipvlak)
 
-        geknipt = knip_geometrie(bron, knipvlak)
         if geknipt is None:
             uitkomst.zonder_overlap += 1
         else:
             uitkomst.gebieden.append(Gebied(naam, geknipt))
 
-    if met_rest:
+    if met_rest and knipvlak_mislukt:
+        uitkomst.rest_aanwezig = None
+        uitkomst.rest_weggelaten = True
+        uitkomst.fouten.append(
+            "Het restbestand is niet gemaakt, omdat niet alle knipvlakken verwerkt konden worden."
+        )
+    elif met_rest:
         _meld(voortgang, 0.9, "Geometrie buiten de knipvlakken bepalen...")
-        rest = rest_geometrie(bron, alle_knipvlakken)
+        try:
+            rest = rest_geometrie(bron, alle_knipvlakken)
+        except GeometrieFout as fout:
+            rest = None
+            uitkomst.rest_aanwezig = None
+            uitkomst.rest_weggelaten = True
+            uitkomst.fouten.append(f"Het restbestand is niet gemaakt: {fout}.")
         if rest is not None:
             uitkomst.gebieden.append(Gebied(basisnaam, rest))
             uitkomst.rest_aanwezig = True
@@ -262,7 +295,11 @@ def schrijf(voorbereiding, outputmap, bron_crs, voortgang=None):
     ):
         _meld(voortgang, (volgnummer - 1) / aantal,
               f"Schrijven: {gebied.naam}{BESTANDSEXTENSIE} ({volgnummer}/{aantal})...")
-        fout = schrijf_gebied(pad, gebied.naam, gebied.geometrie, bron_crs)
+        if MAX_PADLENGTE is not None and len(os.path.abspath(pad)) > MAX_PADLENGTE:
+            fout = (f"het volledige pad is langer dan {MAX_PADLENGTE} tekens; "
+                    "kies een outputmap met een korter pad")
+        else:
+            fout = schrijf_gebied(pad, gebied.naam, gebied.geometrie, bron_crs)
         if fout:
             resultaat.fouten.append(f"{gebied.naam}: {fout}")
         else:
