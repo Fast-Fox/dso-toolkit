@@ -25,14 +25,23 @@ import unittest
 
 import qgis_start
 
-from qgis.core import QgsProject, QgsVectorLayer
+from qgis.core import Qgis, QgsProject, QgsVectorLayer
 from qgis.PyQt.QtCore import QCoreApplication, QEvent, QTimer
 from qgis.PyQt.QtWidgets import QApplication
 
+from dso_toolkit.verzoeken_conversie import activiteit_categorisatie as ac
 from dso_toolkit.verzoeken_conversie import dialoog as cd
+from dso_toolkit.verzoeken_conversie import layer_styling as ls
 from dso_toolkit.verzoeken_conversie import uitvoer
 
 from hulp_conversie import voer_conversie_uit
+
+# Het symbooltype "marker" heet in oudere QGIS-versies anders.
+try:
+    _MARKERSYMBOOL = Qgis.SymbolType.Marker
+except AttributeError:
+    from qgis.core import QgsSymbol
+    _MARKERSYMBOOL = QgsSymbol.Marker
 
 VOORBEELD = os.path.join(qgis_start.GEGEVENSMAP, "verzoeken_voorbeeld.json")
 with open(VOORBEELD, encoding="utf-8") as _f:
@@ -432,6 +441,193 @@ class EenTaakTegelijkTest(ConversieBasis):
         self.assertIsNone(QApplication.overrideCursor())
         # Na de fout kan de gebruiker het gewoon opnieuw proberen.
         self.assertEqual(self.soorten(self.converteer()), ["information"])
+
+
+class StijlenTest(ConversieBasis):
+    """Punt 7 van de review: stijlen mogen niet stil mislukken."""
+
+    def test_stijlen_staan_in_het_geopackage_zonder_toevoegen_aan_het_project(self):
+        self.assertEqual(self.soorten(self.converteer(toevoegen=False)), ["information"])
+        self.assertEqual(QgsProject.instance().mapLayers(), {})
+        verbinding = sqlite3.connect(self.doel)
+        try:
+            rijen = verbinding.execute(
+                "SELECT f_table_name, styleName, useAsDefault FROM layer_styles ORDER BY 1, 2").fetchall()
+        finally:
+            verbinding.close()
+        per_laag = {}
+        for laag, stijl, standaard in rijen:
+            per_laag.setdefault(laag, {})[stijl] = bool(standaard)
+        self.assertEqual(sorted(per_laag), [
+            "Verzoeken_activiteiten_punten", "Verzoeken_activiteiten_vlakken",
+            "Verzoeken_punten", "Verzoeken_vlakken"])
+        self.assertEqual(per_laag["Verzoeken_vlakken"], {
+            "Activiteit categorie": True, "Bevoegd gezag categorie": False, "Bevoegd gezag soort": False})
+
+    def test_heropend_geopackage_heeft_de_standaardstijl(self):
+        self.converteer(toevoegen=False)
+        laag = QgsVectorLayer(f"{self.doel}|layername=Verzoeken_vlakken", "heropend", "ogr")
+        self.assertEqual(laag.renderer().type(), "RuleRenderer")
+        labels = [regel.label() for regel in laag.renderer().rootRule().children()]
+        self.assertIn("Bouwen", labels)
+        self.assertIn("Groen & natuur + …", labels)
+
+    def test_stijlbestand_voor_punten_werkt_op_een_puntenlaag(self):
+        self.converteer(toevoegen=False)
+        vlakken = os.path.join(self.map, "uit_stijl_activiteit.qml")
+        punten = os.path.join(self.map, "uit_stijl_activiteit_punten.qml")
+        with open(vlakken, encoding="utf-8") as f:
+            self.assertIn('type="fill"', f.read())
+        with open(punten, encoding="utf-8") as f:
+            self.assertIn('type="marker"', f.read())
+        laag = QgsVectorLayer(f"{self.doel}|layername=Verzoeken_punten", "punten", "ogr")
+        _melding, gelukt = laag.loadNamedStyle(punten)
+        self.assertTrue(gelukt)
+        symbool = laag.renderer().rootRule().children()[0].symbol()
+        self.assertEqual(symbool.type(), _MARKERSYMBOOL)
+
+    def test_stijlbestand_bij_shapefile_gebruikt_de_ingekorte_veldnamen(self):
+        self.doel = os.path.join(self.map, "uit.shp")
+        meldingen = self.converteer(bestandsformaat="Shapefile", toevoegen=False)
+        self.assertEqual(self.soorten(meldingen), ["information"])
+        with open(os.path.join(self.map, "uit_stijl_activiteit.qml"), encoding="utf-8") as f:
+            qml = f.read()
+        self.assertIn("act_categ", qml)
+        self.assertNotIn("activiteitCategorie", qml)
+        laag = QgsVectorLayer(os.path.join(self.map, "uit_vlakken.shp"), "shp", "ogr")
+        self.assertGreaterEqual(laag.fields().indexOf("act_categ"), 0)
+        _melding, gelukt = laag.loadNamedStyle(os.path.join(self.map, "uit_stijl_activiteit.qml"))
+        self.assertTrue(gelukt)
+
+    def test_mislukt_stijlbestand_wordt_gemeld_en_niet_als_opgeslagen_genoemd(self):
+        class LaagDieNietOpslaat(ls.QgsVectorLayer):
+            def saveNamedStyle(self, pad, *args, **kwargs):
+                return ("nagebootste fout", False)
+
+        echt = ls.QgsVectorLayer
+        ls.QgsVectorLayer = LaagDieNietOpslaat
+        try:
+            paden, fouten = ls.generate_style_qml(os.path.join(self.map, "los"), vlakken=True, punten=True)
+            meldingen = self.converteer(toevoegen=False)
+        finally:
+            ls.QgsVectorLayer = echt
+        self.assertEqual(paden, [])
+        self.assertEqual(len(fouten), 6)
+        self.assertIn("nagebootste fout", fouten[0])
+        tekst = meldingen[0][2]
+        self.assertEqual(self.soorten(meldingen), ["information"])
+        self.assertIn("niet alle stijlen zijn opgeslagen", tekst)
+        self.assertNotIn("Stijlbestanden opgeslagen", tekst)
+        self.assertEqual([n for n in os.listdir(self.map) if n.endswith(".qml")], [])
+        self.assertEqual(_aantal(self.doel, "Verzoeken_vlakken"), 3)   # de gegevens zijn wel volledig
+
+
+class CategorisatiebestandenTest(ConversieBasis):
+    """Punt 7 van de review: een fout in de CSV-bestanden wordt gemeld."""
+
+    def setUp(self):
+        super().setUp()
+        self._echte_paden = (ac.CATEGORY_ORDER_FILE, ac.KEYWORD_RULES_FILE, ac.OVERRIDES_FILE)
+
+    def tearDown(self):
+        ac.CATEGORY_ORDER_FILE, ac.KEYWORD_RULES_FILE, ac.OVERRIDES_FILE = self._echte_paden
+        ac.reload_rules()
+        super().tearDown()
+
+    def _kopie(self, pad, toevoegen="", vervang=None):
+        with open(pad, encoding="utf-8-sig") as f:
+            tekst = f.read()
+        if vervang:
+            tekst = tekst.replace(*vervang)
+        nieuw = os.path.join(self.map, os.path.basename(pad))
+        with open(nieuw, "w", encoding="utf-8") as f:
+            f.write(tekst.rstrip("\n") + "\n" + toevoegen)
+        return nieuw
+
+    def test_onbekende_categorie_in_een_uitzondering(self):
+        ac.OVERRIDES_FILE = self._kopie(ac.OVERRIDES_FILE, "Boom kappen,Mijn categorie\n")
+        meldingen = self.converteer()
+        self.assertEqual([(s, t) for s, t, _ in meldingen], [("critical", "Fout bij categorisatie-bestanden")])
+        self.assertIn("'Mijn categorie'", meldingen[0][2])
+        self.assertIn("activiteit_overrides.csv", meldingen[0][2])
+        self.assertIn("categorie_volgorde.csv", meldingen[0][2])
+        self.assertFalse(os.path.exists(self.doel))
+
+    def test_onbekende_categorie_bij_een_trefwoord(self):
+        ac.KEYWORD_RULES_FILE = self._kopie(ac.KEYWORD_RULES_FILE, "Bouwwen,schuur,bevat,tikfout\n")
+        meldingen = self.converteer()
+        self.assertIn("'Bouwwen'", meldingen[0][2])
+        self.assertIn("activiteit_trefwoorden.csv", meldingen[0][2])
+
+    def test_nieuwe_categorie_die_wel_in_de_volgorde_staat_blijft_behouden(self):
+        ac.CATEGORY_ORDER_FILE = self._kopie(ac.CATEGORY_ORDER_FILE, "Mijn categorie\n")
+        ac.OVERRIDES_FILE = self._kopie(ac.OVERRIDES_FILE, "Boom kappen,Mijn categorie\n")
+        ac.reload_rules()
+        self.assertEqual(ac.combined_category(["Boom kappen"]), "Mijn categorie")
+        self.assertEqual(ac.combined_category(["Garage bouwen", "Boom kappen"]), "Bouwen + Mijn categorie")
+        self.assertEqual(self.soorten(self.converteer(toevoegen=False)), ["information"])
+        laag = QgsVectorLayer(f"{self.doel}|layername=Verzoeken_vlakken", "heropend", "ogr")
+        labels = [regel.label() for regel in laag.renderer().rootRule().children()]
+        self.assertIn("Mijn categorie", labels)   # met de grijze terugvalkleur
+
+    def test_gewijzigde_kolomkop_wordt_met_naam_gemeld(self):
+        ac.KEYWORD_RULES_FILE = self._kopie(
+            ac.KEYWORD_RULES_FILE, vervang=("categorie,trefwoord", "Categorie,sleutelwoord"))
+        meldingen = self.converteer()
+        self.assertEqual(self.soorten(meldingen), ["critical"])
+        self.assertIn("ontbreekt de kolom", meldingen[0][2])
+        self.assertIn("'trefwoord'", meldingen[0][2])
+
+    def test_ontbrekende_restcategorie(self):
+        ac.CATEGORY_ORDER_FILE = self._kopie(ac.CATEGORY_ORDER_FILE, vervang=("Overig", "Anders"))
+        meldingen = self.converteer()
+        self.assertIn("'Overig'", meldingen[0][2])
+
+
+class VoortgangTest(ConversieBasis):
+    """Punt 9 van de review: de voortgang blijft tussen 0 en 100 en loopt niet terug."""
+
+    def _voortgang_bij(self, records, **opties):
+        waarden = []
+        echt = cd.DSOVerzoekenConversieDialog._set_progress
+
+        def onthoud(dialoog, waarde, tekst):
+            waarden.append(waarde)
+            return echt(dialoog, waarde, tekst)
+
+        cd.DSOVerzoekenConversieDialog._set_progress = onthoud
+        try:
+            meldingen = self.converteer(records, **opties)
+        finally:
+            cd.DSOVerzoekenConversieDialog._set_progress = echt
+        self.assertEqual(self.soorten(meldingen), ["information"])
+        return waarden
+
+    def assertNetjes(self, waarden):
+        self.assertTrue(all(0 <= w <= 100 for w in waarden), waarden)
+        self.assertEqual(waarden, sorted(waarden), "de voortgang loopt terug")
+        self.assertEqual(waarden[-1], 100)
+
+    def test_veel_activiteiten_per_verzoek(self):
+        veel = copy.deepcopy(RECORDS[0])
+        veel["activiteit"] = veel["activiteit"] * 40
+        self.assertNetjes(self._voortgang_bij([veel]))
+        self.assertEqual(_aantal(self.doel, "Verzoeken_activiteiten_vlakken"), 40)
+
+    def test_zonder_activiteiten(self):
+        zonder = copy.deepcopy(RECORDS[0])
+        zonder["activiteit"] = []
+        self.assertNetjes(self._voortgang_bij([zonder]))
+        self.assertEqual(_aantal(self.doel, "Verzoeken_activiteiten_vlakken"), 0)
+
+    def test_alleen_punten(self):
+        punt = [r for r in RECORDS if r["verzoeknummer"] == "2026120100003"]
+        self.assertNetjes(self._voortgang_bij(punt))
+        self.assertEqual(_aantal(self.doel, "Verzoeken_punten"), 1)
+        self.assertNotIn("Verzoeken_vlakken", _tabellen(self.doel))
+
+    def test_het_voorbeeldbestand(self):
+        self.assertNetjes(self._voortgang_bij(None))
 
 
 if __name__ == "__main__":
