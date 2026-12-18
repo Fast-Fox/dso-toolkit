@@ -15,10 +15,18 @@ from qgis.PyQt.QtWidgets import QMessageBox
 
 def voer_conversie_uit(dialoogklasse, invoerbestanden, uitvoerpad,
                        bestandsformaat="GeoPackage", detailtabellen=True,
-                       activiteitenlaag=True):
+                       activiteitenlaag=True, toevoegen=True, vervangen=True,
+                       tijdens=None):
     """Draai de conversie via het dialoogvenster.
 
-    :returns: lijst ``(soort, titel, tekst)`` van de getoonde meldingen.
+    :param toevoegen: het vinkje "Voeg resultaat toe aan huidig project".
+    :param vervangen: het antwoord op de vraag of bestaande uitvoer vervangen
+        mag worden.
+    :param tijdens: optionele functie die het dialoogvenster krijgt vlak voor
+        de conversie start (bijvoorbeeld om een timer te zetten).
+    :returns: lijst ``(soort, titel, tekst)`` van de getoonde meldingen en
+        vragen, in volgorde. ``soort`` is ``information``, ``warning``,
+        ``critical`` of ``question``.
     """
     meldingen = []
     origineel = {}
@@ -28,6 +36,13 @@ def voer_conversie_uit(dialoogklasse, invoerbestanden, uitvoerpad,
             lambda ouder, titel, tekst, *a, _soort=soort, **k:
                 meldingen.append((_soort, titel, tekst))
         ))
+
+    def vraag(ouder, titel, tekst, *a, **k):
+        meldingen.append(("question", titel, tekst))
+        return QMessageBox.Yes if vervangen else QMessageBox.No
+
+    origineel["question"] = QMessageBox.question
+    QMessageBox.question = staticmethod(vraag)
     try:
         dialoog = dialoogklasse(None)
         dialoog.input_files = list(invoerbestanden)
@@ -36,6 +51,9 @@ def voer_conversie_uit(dialoogklasse, invoerbestanden, uitvoerpad,
         dialoog.output_file_edit.setText(uitvoerpad)
         dialoog.detail_tables_checkbox.setChecked(detailtabellen)
         dialoog.activiteiten_layer_checkbox.setChecked(activiteitenlaag)
+        dialoog.add_to_project.setChecked(toevoegen)
+        if tijdens is not None:
+            tijdens(dialoog)
         dialoog.run_conversion()
     finally:
         for soort, functie in origineel.items():
