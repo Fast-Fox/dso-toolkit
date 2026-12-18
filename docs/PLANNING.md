@@ -20,7 +20,15 @@ Het werk staat op de tak `review-verbeteringen`.
 | 6 | Knippen: een mislukte bewerking is een fout en geen "geen overlap" | 8 |
 | 7 | Afronden: README, changelog, zip-bestand om te testen | 11 |
 
-Na stap 7 test de eigenaar op Windows. Daarna volgt de release.
+Stand op 18 december 2026: alle stappen zijn gebouwd en getest; zie het
+[validatieverslag](ontwerp/2026-12-18-validatieverslag-3.1.0.md). Wat nog
+moet gebeuren:
+
+1. De eigenaar test het zip-bestand op Windows, met name opnieuw converteren
+   naar een GeoPackage dat in het project geladen is.
+2. De eigenaar bevestigt de lezing van `datumLaatsteUpdate`: het laatste
+   tijdstip waarop een record van het verzoek is opgehaald.
+3. Samenvoegen met `main` en een release maken.
 
 ## Later
 

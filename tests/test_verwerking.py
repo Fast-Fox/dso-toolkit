@@ -159,7 +159,7 @@ class ActueleStandTest(unittest.TestCase):
         self.assertEqual(a["status"], "Ingetrokken")
 
 
-class GeometrieTest(unittest.TestCase):
+class VerzoekGeometrieTest(unittest.TestCase):
     def test_lege_of_onvolledige_vlakken_worden_overgeslagen(self):
         for coordinaten in ([[]], [], [[[5, 52], [5.1, 52]]], None, "tekst"):
             self.assertEqual(dp.collect_polygon_parts({"type": "Polygon", "coordinates": coordinaten}), [])

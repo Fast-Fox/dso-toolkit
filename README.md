@@ -59,6 +59,35 @@ en een puntenlaag met één feature per verzoeknummer.
    aan indien gewenst (beide alleen bij GeoPackage).
 7. Klik op "Uitvoeren".
 
+### Bestaande uitvoer en de slotmelding
+
+Bestaat het uitvoerbestand al, dan vraagt de plugin eerst of het vervangen
+mag worden. Bij GeoPackage wordt **het hele bestand** vervangen, ook lagen,
+tabellen en stijlen die je er zelf aan hebt toegevoegd. Staan lagen uit het
+bestand in je project, dan worden die er eerst uit gehaald.
+
+De nieuwe uitvoer wordt in een tijdelijke map naast het doel geschreven en
+gecontroleerd: per laag wordt geteld of alle objecten erin staan. Pas daarna
+vervangt ze de bestaande uitvoer. Gaat er iets mis, dan krijg je een
+foutmelding en is er aan je bestaande bestanden niets veranderd. Bij
+GeoJSON, Shapefile en GML bestaat de uitvoer uit meerdere bestanden; die
+worden één voor één vervangen. Mislukt dat halverwege, dan noemt de melding
+welke bestanden al vervangen zijn en waar de rest staat.
+
+Na afloop noemt de melding de aantallen: hoeveel verzoeken er zijn verwerkt,
+hoeveel als vlak en als punt, en hoeveel geen bruikbare locatie hebben. Een
+verzoek zonder bruikbare locatie staat niet op de kaart. Het staat wel in de
+tabel `Proces_historie`, als je de detailtabellen hebt aangevinkt. Heeft geen
+enkel verzoek een bruikbare locatie, dan wordt er geen uitvoer gemaakt.
+
+### Wat de plugin van de invoer verwacht
+
+Een bestand is een lijst met records. Elk record heeft een `verzoeknummer`
+(tekst) en een `volgnummer` (een getal, als tekst of als getal: `1`, `"1"` en
+`"001"` zijn hetzelfde volgnummer). Voldoet een record daar niet aan, dan
+stopt de conversie voor er iets is geschreven. De melding noemt het bestand,
+de positie van het record en het veld.
+
 ### Meerdere bestanden tegelijk (samenvoegen)
 
 Je kunt meerdere JSON-exports in één keer selecteren. Ze worden
@@ -74,12 +103,24 @@ samengevoegd tot één resultaat, op basis van `(verzoeknummer, volgnummer)`:
   genegeerd.
 
 Deze controle/samenvoeging gebeurt ook als je maar **één** bestand
-selecteert: sommige STAM-exports bevatten voor hetzelfde
-`(verzoeknummer, volgnummer)` meerdere snapshots (bv. met een andere
-behandeldienst-toewijzing op een later moment). De plugin houdt dan
-automatisch de meest recente snapshot aan, in plaats van beide te
-verwerken. Dit voorkomt dubbele rijen in Proces_historie/Activiteiten en
-een willekeurige keuze van `behandeldienstNaam`/`behandeldienstOIN`.
+selecteert. Wijzigt het bevoegd gezag of de behandeldienst van een verzoek,
+dan komt er in de export een tweede record met hetzelfde
+`(verzoeknummer, volgnummer)` en een later tijdstip in `recordRetrieved`. De
+plugin bewaart het laatst opgehaalde record. De slotmelding noemt hoeveel
+dubbele records er zijn overgeslagen. Hebben twee records hetzelfde tijdstip
+maar een andere inhoud, dan is niet te zeggen welk actueel is; het eerst
+gelezen record wordt gebruikt en de melding noemt de verzoeknummers.
+
+### Bevoegd gezag, behandeldienst en laatste update
+
+Het bevoegd gezag en de behandeldienst van een verzoek kunnen tijdens de
+behandeling wijzigen; een behandeldienst kan ook worden verwijderd. De
+kaartlagen tonen de actuele stand: die van het **laatst opgehaalde** record
+van het verzoek. Is de behandeldienst daarin leeg, dan heeft het verzoek nu
+geen behandeldienst. Het verloop staat in de tabel `Proces_historie`.
+
+`datumLaatsteUpdate` is het laatste tijdstip waarop een record van het
+verzoek is opgehaald (`recordRetrieved`). De export noemt geen tijdzone.
 
 ### Wat de conversie oplevert
 
@@ -109,11 +150,11 @@ Voor elk **verzoeknummer** wordt een enkele feature gemaakt:
 | `status` | `Actief` / `Concept` / `Ingetrokken` (zie beperking hieronder) |
 | `verzoekType` | Type verzoek |
 | `plichtType` | Soort plicht (alleen aanwezig in STAM5+) |
-| `bevoegdGezagNaam` / `OIN` / `Categorie` | Genormaliseerde naam, OIN en categorie (Gemeente/Waterschap/Provincie/Rijk/Overig) |
+| `bevoegdGezagNaam` / `OIN` / `Categorie` | Genormaliseerde naam, OIN en categorie (Gemeente/Waterschap/Provincie/Rijk/Overig) van het actuele bevoegd gezag |
 | `bevoegdGezagSoort` | Type bevoegd gezag in kleine letters (`gemeente`, `waterschap`, `provincie`, `rijk`, `overig`). Is de behandeldienst een andere organisatie dan het bevoegd gezag, dan staat hier `Behandeldienst (namens <type>)` |
-| `behandeldienstNaam` / `OIN` | Genormaliseerde naam en OIN van de behandeldienst |
+| `behandeldienstNaam` / `OIN` | Genormaliseerde naam en OIN van de actuele behandeldienst; leeg als er nu geen is |
 | `datumIngediend` | Datum van de eerste indiening |
-| `datumLaatsteUpdate` | Tijdstip van de laatste update (van het laatste record) |
+| `datumLaatsteUpdate` | Laatste tijdstip waarop een record van het verzoek is opgehaald |
 | `aantalAanvullingen` | Aantal "Aanvullen"-records voor dit verzoek |
 | `aantalActiviteiten` | Aantal activiteiten in het laatste record |
 | `aantalPolygonen` | Aantal samengevoegde polygoondelen |
@@ -143,7 +184,19 @@ zo - in de activiteiten-laag beschrijft elke rij precies één activiteit.
 DBF-veldnamen zijn beperkt tot 10 tekens. De plugin gebruikt daarom
 verkorte veldnamen bij Shapefile-uitvoer (bv. `bevoegdGezagNaam` ->
 `bg_naam`). Voor de volledige, leesbare veldnamen: gebruik GeoPackage of
-GeoJSON.
+GeoJSON. Tekstvelden zijn in een Shapefile hooguit 254 tekens lang; een
+langere lijst in `act_namen` wordt afgekapt.
+
+### Stijlbestanden
+
+Naast de uitvoer komen stijlbestanden (`.qml`) voor de drie kaartstijlen.
+Een stijl voor vlakken werkt niet op een puntenlaag. Daarom is er per stijl
+een bestand voor de vlakken (`..._stijl_activiteit.qml`) en, als er punten
+zijn, een voor de punten (`..._stijl_activiteit_punten.qml`). Bij een
+Shapefile verwijzen de stijlen naar de verkorte veldnamen. Bij GeoPackage
+staan de stijlen ook in het bestand zelf, of je de lagen nu aan het project
+toevoegt of niet. Lukt het opslaan van een stijl niet, dan staat dat in de
+slotmelding; de gegevens zelf zijn dan wel volledig.
 
 ### Categorisatie aanpassen (Excel/CSV)
 
@@ -198,9 +251,14 @@ Twee vuistregels bij het onderhoud:
   `toelichting`) moeten ongewijzigd blijven - alleen de rijen erna mogen aangepast worden.
 - Wijzigingen worden bij elke conversie opnieuw ingelezen; QGIS herstarten
   is niet nodig.
-- Als een bestand ontbreekt of geen geldige rijen bevat, toont de plugin een
-  duidelijke foutmelding in plaats van (stilletjes) verkeerde categorieën te
-  geven.
+- Als een bestand ontbreekt, een kolomkop mist of geen geldige rijen bevat,
+  toont de plugin een foutmelding die het bestand en het probleem noemt.
+- Elke categorie waar een trefwoord of uitzondering naar verwijst, moet in
+  `categorie_volgorde.csv` staan. Staat ze er niet, bijvoorbeeld door een
+  tikfout, dan stopt de conversie met een melding die de categorie en het
+  bestand noemt. Een nieuwe categorie voeg je dus eerst toe aan
+  `categorie_volgorde.csv`. Ze krijgt op de kaart een grijze kleur; de
+  kleuren per categorie staan in `layer_styling.py`.
 
 ## Locatiefilter exporteren
 
@@ -252,6 +310,13 @@ Namen worden hoofdletterongevoelig vergeleken, omdat `Ede.geojson` en
 - Ongeldige geometrie wordt hersteld. Objecten zonder bruikbaar vlak worden
   overgeslagen en geteld in de slotmelding.
 - Een laag met een verkeerd ingesteld coördinatenstelsel wordt tegengehouden.
+- Mislukt een geometriebewerking, dan is dat een fout en geen "geen overlap".
+  Kan bij knippen een knipvlak niet verwerkt worden, dan wordt het
+  restbestand niet gemaakt: het restgebied zou dan te groot zijn.
+- De bestandsnaam wordt als geheel begrensd op 200 bytes, inclusief de tweede
+  waarde tussen haakjes en het volgnummer, en blijft daarbij uniek.
+- Tijdens een export is het venster geblokkeerd. Het coördinatenstelsel van
+  de laag wordt bij de start vastgelegd.
 - Elk bestand wordt eerst naar een tijdelijk bestand geschreven en
   teruggelezen. Pas als de controle slaagt, vervangt het een bestaand bestand.
 - Bestaande bestanden worden alleen na bevestiging overschreven.
@@ -266,7 +331,8 @@ Elke functie staat in een eigen map. `plugin_main.py` meldt ze aan in QGIS.
 | --- | --- |
 | `dso_toolkit/plugin_main.py` | Menu-items en werkbalkknoppen. De lijst `FUNCTIES` beschrijft elke functie; een nieuwe functie is een nieuwe map en één regel in die lijst. |
 | `dso_toolkit/verzoeken_conversie/dialoog.py` | Venster "Verzoeken converteren" en het wegschrijven naar QGIS-lagen. |
-| `dso_toolkit/verzoeken_conversie/dso_data_processing.py` | Verzoeken groeperen en normaliseren. Zonder QGIS-afhankelijkheden. |
+| `dso_toolkit/verzoeken_conversie/dso_data_processing.py` | Invoer controleren, verzoeken groeperen en normaliseren. Zonder QGIS-afhankelijkheden. |
+| `dso_toolkit/verzoeken_conversie/uitvoer.py` | Uitvoer veilig vervangen: tijdelijke map, aantallen controleren, op zijn plek zetten. Zonder QGIS-klassen. |
 | `dso_toolkit/verzoeken_conversie/activiteit_categorisatie.py` | Classificatie op basis van de CSV-bestanden in `categorisatie/`. |
 | `dso_toolkit/verzoeken_conversie/layer_styling.py` | De drie weergavestijlen van de lagen. |
 | `dso_toolkit/geometrie_export/dialoog.py` | Venster "Locatiefilter exporteren". Alleen schermcode. |
@@ -285,9 +351,26 @@ de hoofdmap van de repository:
 QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -v
 ```
 
-Met de omgevingsvariabele `TAM_REPOSITORY` wijs je een lokale kopie van de
-TAM2.0-Geometrie-repository aan. De tests exporteren dan ook een aantal van
-die bestanden opnieuw en vergelijken de geometrie.
+Bij elke wijziging op GitHub draaien de tests automatisch in een container
+met QGIS 3.40 (workflow `tests.yml`). Die bouwt en controleert ook het
+installeerbare zip-bestand (`tests/controleer_zip.py`).
+
+De aansluiting op het TAM-formaat wordt getest met het referentiebestand in
+`tests/gegevens/tam`. Met de omgevingsvariabele `TAM_REPOSITORY` wijs je een
+lokale kopie van de TAM2.0-Geometrie-repository aan; dan worden ook vier
+provinciebestanden daaruit opnieuw geëxporteerd en vergeleken.
+
+### Waarop is getest
+
+| Omgeving | Stand |
+| --- | --- |
+| QGIS 3.40 (Qt5), Linux, zonder beeldscherm | Alle tests, automatisch bij elke wijziging |
+| QGIS 3.34 (Qt5), Linux, zonder beeldscherm | Alle tests, tijdens de ontwikkeling |
+| QGIS 3.40 op Windows, met de hand | Door de eigenaar, per versie |
+| Qt6 (QGIS 4) | Niet getest. De exportcode houdt er rekening mee, de conversiecode niet. |
+
+De planning en de lijst met punten voor later staan in
+[docs/PLANNING.md](docs/PLANNING.md).
 
 ### Een release maken
 

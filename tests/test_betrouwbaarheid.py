@@ -522,7 +522,7 @@ class StijlenTest(ConversieBasis):
         self.assertEqual(_aantal(self.doel, "Verzoeken_vlakken"), 3)   # de gegevens zijn wel volledig
 
 
-class CategorisatiebestandenTest(ConversieBasis):
+class CsvControleTest(ConversieBasis):
     """Punt 7 van de review: een fout in de CSV-bestanden wordt gemeld."""
 
     def setUp(self):
