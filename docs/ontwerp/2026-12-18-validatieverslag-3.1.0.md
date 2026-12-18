@@ -10,7 +10,7 @@ Plan: [2026-12-18-verbeterplan-review.md](2026-12-18-verbeterplan-review.md).
 | --- | --- |
 | Alle tests, QGIS 3.34.4, Linux zonder beeldscherm, met `TAM_REPOSITORY` | 147 tests, alle geslaagd, geen overgeslagen |
 | Dezelfde tests tegen het uitgepakte zip-bestand | 147 geslaagd |
-| Alle tests in de container met QGIS 3.40 (GitHub Actions) | Zie de laatste run van de workflow Tests op de tak |
+| Alle tests in de container met QGIS 3.40.15, Qt 5.15.13 (GitHub Actions) | 147 tests, 146 geslaagd, 1 overgeslagen (de vergelijking met een lokale kopie van de TAM-repository; het referentiebestand is wel vergeleken) |
 | Zip-bestand bouwen en controleren (`tests/controleer_zip.py`) | In orde |
 | Vergelijking met 3.0.0 op het voorbeeldbestand | Alle lagen, attributen en geometrie gelijk |
 | Vergelijking met 3.0.0 op een echte export (1.964 records, 1.698 verzoeken) | Alle lagen, attributen en geometrie gelijk |
