@@ -1,0 +1,34 @@
+# Draait alle tests in een container met QGIS 3.40 (de laagste versie die de
+# plugin ondersteunt) bij elke wijziging en elk pull request.
+#
+# Daarnaast wordt het installeerbare zip-bestand gebouwd en gecontroleerd,
+# zodat een fout in de structuur of het versienummer niet pas bij een release
+# aan het licht komt.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    container:
+      image: qgis/qgis:release-3_40
+    steps:
+      - name: Code ophalen
+        uses: actions/checkout@v4
+
+      - name: Versies tonen
+        run: |
+          python3 -c "from qgis.core import Qgis; print('QGIS', Qgis.QGIS_VERSION)"
+          python3 -c "from qgis.PyQt.QtCore import QT_VERSION_STR; print('Qt', QT_VERSION_STR)"
+          python3 --version
+
+      - name: Tests draaien
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Zip-bestand bouwen en controleren
+        run: python3 tests/controleer_zip.py

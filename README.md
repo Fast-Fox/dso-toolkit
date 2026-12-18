@@ -15,7 +15,7 @@ staan in `dso_toolkit/metadata.txt`.
 ## Installatie
 
 1. Download het bestand `dso_toolkit_<versie>.zip` van de
-   [releases-pagina](https://github.com/Fast-Fox/dso-verzoeken-conversie/releases).
+   [releases-pagina](https://github.com/Fast-Fox/dso-toolkit/releases).
    Het staat bij een release onder **Assets**. Gebruik niet "Source code
    (zip)" en ook niet de knop "Download ZIP" van GitHub: daarin zit de hele
    repository in een map met een andere naam, en dat bestand kan QGIS niet
@@ -302,5 +302,5 @@ Deze plugin is vrije software onder de GNU General Public License, versie 3
 (zie `LICENSE`).
 
 Een fout gevonden of een wens? Maak een melding aan op
-[github.com/Fast-Fox/dso-verzoeken-conversie/issues](https://github.com/Fast-Fox/dso-verzoeken-conversie/issues) of mail naar
+[github.com/Fast-Fox/dso-toolkit/issues](https://github.com/Fast-Fox/dso-toolkit/issues) of mail naar
 msnel@fast-fox.nl.
