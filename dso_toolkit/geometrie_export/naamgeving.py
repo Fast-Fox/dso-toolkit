@@ -19,6 +19,8 @@ Namen worden hoofdletterongevoelig vergeleken. Op Windows en macOS zijn
 zou het tweede bestand het eerste ongemerkt overschrijven.
 """
 
+import unicodedata
+
 # Tekens die in bestandsnamen niet zijn toegestaan (Windows is het strengst).
 ONGELDIGE_TEKENS = '<>:"/\\|?*'
 
@@ -32,9 +34,15 @@ GERESERVEERDE_NAMEN = {
     *{f"LPT{i}" for i in range(1, 10)},
 }
 
-# Maximale lengte van de bestandsnaam (zonder extensie), ruim binnen de
-# 255-tekensgrens van gangbare bestandssystemen.
+# Maximale lengte van één onderdeel van een naam, in tekens.
 MAX_NAAM_LENGTE = 200
+
+# Maximale lengte van de uiteindelijke bestandsnaam (zonder extensie), in
+# bytes zoals het bestandssysteem ze telt (UTF-8). Gangbare bestandssystemen
+# staan 255 toe; de rest is ruimte voor de extensie en voor de naam van het
+# tijdelijke bestand tijdens het schrijven. Dit geldt voor de hele naam,
+# dus inclusief een tweede waarde tussen haakjes en een volgnummer.
+MAX_NAAM_BYTES = 200
 
 # Naam voor objecten waarvan het gekozen veld leeg is.
 NAAM_BIJ_LEEG = "naamloos"
@@ -62,30 +70,64 @@ def sanitize_bestandsnaam(naam):
     schoon = schoon.strip(" .")
 
     # Lengte begrenzen (attribuutwaarden kunnen onverwacht lang zijn).
-    schoon = schoon[:MAX_NAAM_LENGTE].strip(" .")
+    schoon = begrens_naam(schoon[:MAX_NAAM_LENGTE])
 
     if not schoon:
         return NAAM_BIJ_LEEG
-    if schoon.upper() in GERESERVEERDE_NAMEN:
-        return schoon + VERVANGTEKEN
-    return schoon
+    return _ontwijk_gereserveerde_naam(schoon)
+
+
+def _ontwijk_gereserveerde_naam(naam):
+    """Pas een naam aan die Windows als apparaatnaam leest.
+
+    Windows kijkt naar het deel voor de eerste punt: ook ``CON.txt`` en
+    ``nul.tar.gz`` zijn gereserveerd. Achter dat deel komt een
+    onderstrepingsteken: ``CON_`` en ``CON_.txt``.
+    """
+    stam, punt, rest = naam.partition(".")
+    if stam.rstrip(" ").upper() in GERESERVEERDE_NAMEN:
+        return stam.rstrip(" ") + VERVANGTEKEN + punt + rest
+    return naam
+
+
+def begrens_naam(naam, max_bytes=MAX_NAAM_BYTES):
+    """Kort een naam in tot hij in ``max_bytes`` bytes (UTF-8) past.
+
+    Er wordt op hele tekens afgekapt, nooit midden in een teken. Spaties en
+    punten die daardoor aan het eind komen te staan, vervallen.
+    """
+    if len(naam.encode("utf-8")) <= max_bytes:
+        return naam
+    ingekort = naam.encode("utf-8")[:max_bytes].decode("utf-8", errors="ignore")
+    return ingekort.rstrip(" .")
 
 
 def _sleutel(naam):
-    """Vergelijkingssleutel voor bestandsnamen: hoofdletterongevoelig."""
-    return naam.casefold()
+    """Vergelijkingssleutel voor bestandsnamen.
+
+    Hoofdletterongevoelig (Windows, macOS) en ongevoelig voor de manier
+    waarop letters met accenten zijn opgebouwd (macOS): ``é`` als één teken
+    en als ``e`` met een los accent zijn op schijf dezelfde naam.
+    """
+    return unicodedata.normalize("NFC", naam).casefold()
 
 
 def maak_unieke_namen(namen):
     """Maak een lijst bestandsnamen uniek met volgnummers.
 
-    Komt een naam vaker voor (hoofdletterongevoelig), dan krijgen ALLE
+    De namen worden eerst ingekort tot de toegestane lengte
+    (:data:`MAX_NAAM_BYTES`); pas daarna wordt vergeleken. Zo blijven namen
+    die alleen aan het eind verschillen ook na het inkorten uit elkaar.
+
+    Komt een naam vaker voor (zie :func:`_sleutel`), dan krijgen ALLE
     exemplaren een volgnummer: ``naam-1``, ``naam-2``, enzovoort. Een naam
-    die maar één keer voorkomt, blijft ongewijzigd.
+    die maar één keer voorkomt, blijft ongewijzigd. Het volgnummer telt mee
+    in de lengte: de naam wordt zo nodig verder ingekort.
 
     :param namen: lijst met (al opgeschoonde) bestandsnamen zonder extensie.
     :returns: lijst met unieke namen, in dezelfde volgorde als de invoer.
     """
+    namen = [begrens_naam(naam) or NAAM_BIJ_LEEG for naam in namen]
     telling = {}
     for naam in namen:
         telling[_sleutel(naam)] = telling.get(_sleutel(naam), 0) + 1
@@ -99,11 +141,14 @@ def maak_unieke_namen(namen):
         if telling[sleutel] == 1:
             uniek.append(naam)
             continue
-        nummer = laatste_nummer.get(sleutel, 0) + 1
-        while _sleutel(f"{naam}-{nummer}") in bezet:
+        nummer = laatste_nummer.get(sleutel, 0)
+        while True:
             nummer += 1
+            achtervoegsel = f"-{nummer}"
+            kandidaat = begrens_naam(naam, MAX_NAAM_BYTES - len(achtervoegsel)) + achtervoegsel
+            if _sleutel(kandidaat) not in bezet:
+                break
         laatste_nummer[sleutel] = nummer
-        kandidaat = f"{naam}-{nummer}"
         bezet.add(_sleutel(kandidaat))
         uniek.append(kandidaat)
     return uniek
